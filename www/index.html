@@ -63,6 +63,72 @@
   /* v7.5.4 §24: searchable student picker rows */
   .chPickRow { padding: 6px 10px; cursor: pointer; font-size: 13px; }
   .chPickRow:hover { background: #e8eefc; }
+/* v7.5.8 §30 — challan popup (single popup: class wise / single / new admission; koi fix due nahi) */
+.ncp-scrim { position: fixed; inset: 0; background: rgba(13,20,66,.55); display: none; align-items: flex-start; justify-content: center; padding: 26px 14px; overflow-y: auto; z-index: 200; }
+.ncp-scrim.open { display: flex; }
+.ncp-modal { background: #fff; border-radius: 12px; width: 100%; max-width: 640px; box-shadow: 0 18px 50px rgba(10,16,50,.35); }
+.ncp-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 0; }
+.ncp-head h3 { margin: 0; }
+.ncp-head p { margin: 4px 0 0; color: #555; font-size: 13px; }
+.ncp-x { margin-left: auto; background: #eef0f7; border: 1px solid var(--line); width: 36px; height: 36px; border-radius: 8px; font-size: 16px; cursor: pointer; flex: 0 0 auto; }
+.ncp-body { padding: 14px 20px 4px; }
+.ncp-foot { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding: 14px 20px 18px; border-top: 1px solid var(--line); margin-top: 14px; }
+.ncp-label { font-weight: 700; color: var(--navy); margin: 16px 0 8px; font-size: 14px; }
+.ncp-label:first-child { margin-top: 0; }
+.ncp-typegrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ncp-type { border: 2px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; background: #fff; text-align: left; font-size: 13px; }
+.ncp-type b { display: block; font-size: 14px; }
+.ncp-type span { color: #555; font-size: 12px; }
+.ncp-type.sel { border-color: var(--navy); background: #eef0f7; }
+.ncp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ncp-grid .full { grid-column: 1 / -1; }
+.ncp-field label { display: block; font-weight: 700; font-size: 13px; margin-bottom: 5px; }
+.ncp-field input, .ncp-field select { width: 100%; }
+.ncp-hint { color: #555; font-size: 12px; margin-top: 6px; }
+.ncp-feebox { border: 1px solid var(--line); border-radius: 10px; background: #fffdf4; padding: 12px; }
+.ncp-due { display: grid; grid-template-columns: 1fr 130px 38px; gap: 8px; margin-bottom: 8px; align-items: center; }
+.ncp-due .rm { background: #fbeae9; color: var(--red); border: 1px solid #efc5c2; border-radius: 8px; width: 38px; height: 38px; font-size: 15px; cursor: pointer; }
+.ncp-adddue { background: #fff; border: 1.5px dashed var(--navy); color: var(--navy); font-weight: 700; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+.ncp-sum { background: #eef0f7; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-top: 14px; }
+.ncp-sum .row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 13px; }
+.ncp-sum .row.total { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; font-weight: 700; color: var(--navy); font-size: 15px; }
+.ncp-sum .row.grand { font-weight: 700; }
+.ncp-err { color: var(--red); font-size: 13px; margin-top: 8px; display: none; }
+.ncp-err.show { display: block; }
+input.ncp-invalid { border-color: var(--red); background: #fbeae9; }
+.pill.partial { background: #fdf3d7; color: #8a6d00; }
+.ncp-bulkhead td { background: #eef0f7; }
+.ncp-bulkbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ncp-bulkbar .bi strong { color: var(--navy); display: block; font-size: 14px; }
+.ncp-bulkbar .bi span { color: #555; font-size: 12px; display: block; margin-top: 2px; }
+.ncp-bulkside { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ncp-bulktotal { font-weight: 700; color: var(--navy); }
+.ncp-bulkprog { font-size: 12px; color: #555; font-weight: 700; }
+.ncp-bulkdetail td { padding: 0; }
+.ncp-student { padding: 4px 0; }
+.ncp-srow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px dashed var(--line); }
+.ncp-srow:last-child { border-bottom: none; }
+.ncp-srow .nm { font-weight: 700; flex: 1 1 180px; }
+.ncp-srow .nm small { display: block; font-weight: 400; color: #555; font-size: 12px; }
+.ncp-srow .am { min-width: 80px; text-align: right; font-weight: 700; }
+.ncp-slip { border: 1.5px solid var(--navy); border-radius: 10px; padding: 14px 16px; margin: 0 auto 6px; max-width: 520px; }
+.ncp-slip .sh { text-align: center; border-bottom: 2px solid var(--navy); padding-bottom: 8px; margin-bottom: 10px; }
+.ncp-slip .sh b { color: var(--navy); }
+.ncp-slip .sh span { font-size: 12px; color: #555; }
+.ncp-slip .st { text-align: center; font-weight: 700; letter-spacing: 2px; margin: 8px 0 10px; }
+.ncp-slip .meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; margin-bottom: 5px; }
+.ncp-slip .srow { display: flex; justify-content: space-between; padding: 3px 0; font-size: 13px; }
+.ncp-slip .stot { display: flex; justify-content: space-between; font-weight: 700; color: var(--navy); padding-top: 8px; border-top: 1px solid var(--line); margin-top: 6px; }
+.ncp-ok { text-align: center; padding: 6px 0 2px; }
+.ncp-ok .bdg { width: 54px; height: 54px; border-radius: 50%; background: #d4edda; color: var(--green); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; }
+.ncp-ok h3 { margin: 10px 0 4px; }
+.ncp-ok p { color: #555; margin: 0 0 14px; font-size: 13px; }
+@media (max-width: 760px) {
+  .ncp-typegrid { grid-template-columns: 1fr; }
+  .ncp-grid { grid-template-columns: 1fr; }
+  .ncp-due { grid-template-columns: 1fr 110px 38px; }
+  .ncp-bulkside { margin-left: 0; }
+}
   input, select { padding: 9px 10px; border: 1px solid #bbb; border-radius: 8px; font-size: 12pt; font-family: inherit; }
   .formrow { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
   .formrow input, .formrow select { flex: 1 1 140px; }
@@ -374,70 +440,27 @@
     <!-- ================= FEES ================= -->
     <div class="screen" id="screen-fees">
       <h2>Fees</h2>
-      <p class="sub">Challan banayein, paid mark karein. Monthly Tuition Rs 800 · Monthly Test Rs 200 · Admission Rs 2,000 · Annual Exam Rs 1,200.</p>
+      <p class="sub">Challan banayein, paid mark karein. Koi due fix nahi — har dafa jo dues lagane hain, wahi challan banane se pehle add karein.</p>
       <div class="card">
-        <h3>Generate Challan (Single Student)</h3>
-        <div class="formrow">
-          <div style="position:relative;flex:2;" id="chStudentWrap">
-            <input id="chStudentSearch" placeholder="Student ka naam ya admission number likhein…" oninput="chPickerSearch()" onkeydown="if(event.key==='Escape'){document.getElementById('chStudentList').style.display='none';}" autocomplete="off" style="width:100%;">
-            <div id="chStudentList" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:50;background:#fff;border:1px solid #999;max-height:240px;overflow-y:auto;box-shadow:0 2px 8px rgba(0,0,0,.25);"></div>
-          </div>
-          <select id="chStudent" onchange="renderDuesCheckboxes(true)" style="display:none;"></select>
-          <select id="chMonth"></select>
-          <button class="btn btn-gold" onclick="addChallan()">Generate</button>
+        <h3>Generate Challan</h3>
+        <p style="font-size:13px;color:#555;margin-bottom:12px;">Ab saare challan <b>aik hi popup</b> se banein ge — alag alag cards khatam. Popup mein class ya student select karein, monthly fee likhein, aur jo dues is dafa lagane hain wahi add kar ke challan generate kar dein.</p>
+        <button class="btn btn-gold" id="ncpOpenBtn" onclick="ncpOpen()" style="font-size:16px;padding:12px 26px;">＋ Generate Challan</button>
+        <div style="margin-top:12px;">
+          <span class="pill" style="background:#eef0f7;color:var(--navy);">🏫 Class Wise — poori class</span>
+          <span class="pill" style="background:#eef0f7;color:var(--navy);">👤 Single Student</span>
+          <span class="pill" style="background:#eef0f7;color:var(--navy);">🆕 New Admission</span>
+          <span class="pill" style="background:#eef0f7;color:var(--navy);">➕ Dues add karein</span>
         </div>
-        <div id="chDues" style="margin-top:8px;"></div>
-        <span class="msg" id="chMsg"></span>
-      </div>
-      <div class="card">
-        <h3>Generate Bulk Challans</h3>
-        <div id="chDuesBulk" style="margin-bottom:8px;"></div>
-        <div class="formrow">
-          <select id="chMonthAll"></select>
-          <button class="btn btn-gold" onclick="generateAllChallans('all')">Generate All School</button>
-        </div>
-        <div class="formrow">
-          <select id="chClassAll"></select>
-          <select id="chMonthClass"></select>
-          <button class="btn btn-navy" onclick="generateAllChallans('class')">Generate by Class</button>
-        </div>
-        <span class="msg" id="chBulkMsg"></span>
-        <div class="formrow" id="batchBar" style="display:none;margin-top:10px;">
-          <button class="btn btn-out" onclick="downloadChallansPdf()">⬇ Download challans (PDF)</button>
-          <button class="btn btn-out" onclick="printChallans()">🖨️ Print challans (A4 — 6 per page)</button>
-        </div>
-      </div>
-      <div class="card">
-        <h3>Generate Student Charge</h3>
-        <div class="formrow">
-          <select id="cgStudent"></select>
-          <select id="cgCharge"></select>
-          <select id="cgMonth"></select>
-          <button class="btn btn-gold" onclick="generateCharge()">Generate Charge</button>
-        </div>
-        <span class="msg" id="cgMsg"></span>
-      </div>
-      <div class="card">
-        <h3>Add Fee Type</h3>
-        <div class="formrow">
-          <input id="fhName" placeholder="Fee name (e.g. Paper Printing Fee)">
-          <input id="fhAmt" type="number" placeholder="Amount (Rs)">
-          <select id="fhFreq">
-            <option value="monthly">Monthly</option>
-            <option value="onetime">One time</option>
-            <option value="annual">Annual</option>
-          </select>
-          <select id="fhCls"><option value="">All classes</option></select>
-          <button class="btn btn-gold" onclick="addFeeHead()">Add Fee Type</button>
-        </div>
-        <span class="msg" id="fhMsg"></span>
-        <div id="fhList" style="margin-top:10px;"></div>
       </div>
       <div class="card">
         <h3>Challans</h3>
         <div class="formrow">
           <button class="btn btn-out" onclick="printAllChallans()">🖨 Print All Challans (A4)</button>
           <button class="btn btn-out" onclick="dedupeChallans()">Remove duplicate challans</button>
+        </div>
+        <div class="formrow" id="batchBar" style="display:none;margin-top:10px;">
+          <button class="btn btn-out" onclick="downloadChallansPdf()">⬇ Download challans (PDF)</button>
+          <button class="btn btn-out" onclick="printChallans()">🖨️ Print challans (A4 — 6 per page)</button>
         </div>
         <!-- v7.5.3 §21: challan search + class filter (on-screen list only) -->
         <div class="formrow" id="chFilterBar" style="margin-top:10px;">
@@ -450,6 +473,84 @@
           <tr><th>Challan No</th><th>Student</th><th>Fee Head</th><th>Month</th><th>Amount</th><th>Status</th><th></th></tr>
           <tbody id="chRows"></tbody>
         </table></div>
+      </div>
+    </div>
+    <!-- v7.5.8 §30 — challan popup: aik hi popup, koi fix due nahi -->
+    <div class="ncp-scrim" id="ncpScrim" onclick="if(event.target===this) ncpClose()">
+      <div class="ncp-modal" role="dialog" aria-modal="true" aria-labelledby="ncpTitle">
+        <div class="ncp-head">
+          <div><h3 id="ncpTitle">Generate Challan</h3><p>Aik hi popup — class wise, single student ya new admission.</p></div>
+          <button class="ncp-x" type="button" onclick="ncpClose()" aria-label="Band karein">✕</button>
+        </div>
+        <div id="ncpFormView">
+          <div class="ncp-body">
+            <p class="ncp-label">1 · Challan kis ke liye?</p>
+            <div class="ncp-typegrid" role="radiogroup" aria-label="Challan type">
+              <button class="ncp-type" type="button" role="radio" aria-checked="false" data-ncptype="class" onclick="ncpSetMode('class')"><b>🏫 Class Wise</b><span>Poori class ke challan aik saath</span></button>
+              <button class="ncp-type sel" type="button" role="radio" aria-checked="true" data-ncptype="single" onclick="ncpSetMode('single')"><b>👤 Single Student</b><span>Sirf aik student ka challan</span></button>
+              <button class="ncp-type" type="button" role="radio" aria-checked="false" data-ncptype="admission" onclick="ncpSetMode('admission')"><b>🆕 New Admission</b><span>Naye student ka pehla challan</span></button>
+            </div>
+            <p class="ncp-label">2 · Detail</p>
+            <div id="ncpFieldsSingle">
+              <div class="ncp-grid">
+                <div class="ncp-field" style="position:relative;" id="chStudentWrap">
+                  <label for="chStudentSearch">Student</label>
+                  <input id="chStudentSearch" placeholder="Student ka naam ya admission number likhein…" oninput="chPickerSearch()" onkeydown="if(event.key==='Escape'){document.getElementById('chStudentList').style.display='none';}" autocomplete="off">
+                  <div id="chStudentList" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:50;background:#fff;border:1px solid #999;max-height:240px;overflow-y:auto;box-shadow:0 2px 8px rgba(0,0,0,.25);"></div>
+                </div>
+                <div class="ncp-field">
+                  <label for="ncpMonthSingle">Month</label>
+                  <select id="ncpMonthSingle"></select>
+                </div>
+              </div>
+              <select id="chStudent" style="display:none;"></select>
+            </div>
+            <div id="ncpFieldsClass" hidden>
+              <div class="ncp-grid">
+                <div class="ncp-field"><label for="ncpClass">Class</label><select id="ncpClass"></select></div>
+                <div class="ncp-field"><label for="ncpMonthClass">Month</label><select id="ncpMonthClass"></select></div>
+              </div>
+              <p class="ncp-hint" id="ncpClassInfo"></p>
+            </div>
+            <div id="ncpFieldsAdm" hidden>
+              <div class="ncp-grid">
+                <div class="ncp-field"><label for="ncpAdmName">Student Name *</label><input type="text" id="ncpAdmName" placeholder="e.g. Bilal Ahmed" autocomplete="off"></div>
+                <div class="ncp-field"><label for="ncpAdmFather">Father Name</label><input type="text" id="ncpAdmFather" placeholder="e.g. Muhammad Ahmed" autocomplete="off"></div>
+                <div class="ncp-field"><label for="ncpAdmClass">Class</label><select id="ncpAdmClass"></select></div>
+                <div class="ncp-field"><label for="ncpMonthAdm">Month (Admission)</label><select id="ncpMonthAdm"></select></div>
+              </div>
+              <p class="ncp-err" id="ncpAdmErr">Student ka naam likhna lazmi hai.</p>
+            </div>
+            <p class="ncp-label">3 · Monthly Fee (agar is dafa lagani hai)</p>
+            <div class="ncp-feebox">
+              <div class="ncp-grid">
+                <div class="ncp-field"><label for="ncpFeePerMonth">Fee per Month (Rs)</label><input type="number" id="ncpFeePerMonth" min="0" step="50" placeholder="e.g. 800"></div>
+                <div class="ncp-field"><label for="ncpMonths">Kitne Months?</label><input type="number" id="ncpMonths" min="1" max="12" step="1" value="1"></div>
+              </div>
+              <p class="ncp-hint">Monthly fee yahan likhein — koi fee fix nahi hai. Agar is dafa sirf dues hain to ye khali chhor dein.</p>
+            </div>
+            <p class="ncp-label">4 · Dues — jo is dafa add karne hain</p>
+            <p class="ncp-hint" style="margin:0 0 10px;">Koi due fix nahi hai. Jo due lagana hai, us ka naam aur amount likh kar add karein — jitne chahiye utne add kar sakte hain. New Admission ke liye yahin "Admission Fee" bhi add kar dein.</p>
+            <div id="ncpDues"></div>
+            <button class="ncp-adddue" id="ncpAddDueBtn" type="button" onclick="ncpAddDueRow()">＋ Add Due</button>
+            <div class="ncp-sum" id="ncpSummary" aria-live="polite"></div>
+            <p class="ncp-err" id="ncpGenErr">Pehle monthly fee likhein ya kam az kam aik due add karein.</p>
+          </div>
+          <div class="ncp-foot">
+            <button class="btn btn-out" type="button" onclick="ncpClose()">Cancel</button>
+            <button class="btn btn-gold" id="ncpGenerateBtn" type="button" onclick="ncpGenerate()">Generate Challan</button>
+          </div>
+        </div>
+        <div id="ncpSuccessView" hidden>
+          <div class="ncp-body">
+            <div class="ncp-ok"><span class="bdg">✓</span><h3 id="ncpSuccessTitle">Challan Generate Ho Gaya</h3><p id="ncpSuccessSub"></p></div>
+            <div id="ncpSlipHolder"></div>
+          </div>
+          <div class="ncp-foot">
+            <button class="btn btn-out" type="button" onclick="ncpAnother()">Aik Aur Challan</button>
+            <button class="btn btn-gold" type="button" onclick="ncpClose()">Ho Gaya — Band Karein</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1593,6 +1694,7 @@ function saveAttendance() {
 /* ---------- fees ---------- */
 var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 var lastBatch = [];
+var lastBatchMonth = ''; /* v7.5.8: PDF filename ke month ke liye (chMonth card khatam) */
 function feeHeadAmount(head, stu) {
   if (head.name === 'Monthly Tuition Fee') return S.classFees[stu.cls] || head.amount;
   return head.amount;
@@ -1604,12 +1706,13 @@ function feeHeadOptions() {
 }
 function fillFeeHeadSelects() {
   var stuOpts = S.students.map(function(s){ return '<option value="' + s.id + '">' + esc(s.name) + ' (' + s.adm + ')</option>'; }).join('');
-  document.getElementById('chStudent').innerHTML = stuOpts;
+  setHtml('chStudent', stuOpts); /* v7.5.8: #chStudent ab challan popup ke andar hai */
   chPickerSync(); /* v7.5.4 §24: picker input follows the hidden select */
-  document.getElementById('cgStudent').innerHTML = stuOpts;
+  /* v7.5.8: cgStudent / chMonth* / cgMonth / cgCharge wale cards khatam — sirf maujood elements bharein */
   var months = MONTHS.map(function(m){ return '<option' + (m === 'November' ? ' selected' : '') + '>' + m + '</option>'; }).join('');
-  ['chMonth','chMonthAll','chMonthClass','cgMonth'].forEach(function(id){ document.getElementById(id).innerHTML = months; });
-  document.getElementById('cgCharge').innerHTML = S.charges.map(function(c){ return '<option value="' + esc(c.name) + '">' + esc(c.name) + ' — Rs ' + c.amount + '</option>'; }).join('');
+  setHtml('chMonth', months); setHtml('chMonthAll', months); setHtml('chMonthClass', months); setHtml('cgMonth', months);
+  var cg = document.getElementById('cgCharge');
+  if (cg) cg.innerHTML = S.charges.map(function(c){ return '<option value="' + esc(c.name) + '">' + esc(c.name) + ' — Rs ' + c.amount + '</option>'; }).join('');
 }
 function headByName(name) { return S.feeHeads.filter(function(h){ return h.name === name; })[0]; }
 function challanExists(stu, head, month) {
@@ -1623,11 +1726,10 @@ function duesForStudent(stuId) {
   S.charges.forEach(function(c){ if (!c.cls || c.cls === (s ? s.cls : null)) list.push({name:c.name, amount:c.amount}); });
   return list;
 }
-/* v7.5.4 §24 — searchable student picker for Generate Challan (Single
-   Student) (Nelson 22:08). Live filter on name / admission no.; clicking
-   a row picks that student. The hidden #chStudent select stays the
-   source of truth (renderDuesCheckboxes + addChallan read it unchanged),
-   so Generate + the duplicate warning work exactly as before. */
+/* v7.5.4 §24 — searchable student picker for the challan popup (Single).
+   Picker: naam/admission number likhte hi neeche list; click par select.
+   v7.5.8: picker ab popup ke andar hai; select hote hi popup ka total
+   update hota hai. */
 var chPickerStu = 0;
 function chPickerLabel(s) { return s.name + ' (' + s.adm + ')'; }
 function chPickerPick(id) {
@@ -1637,18 +1739,16 @@ function chPickerPick(id) {
   document.getElementById('chStudent').value = String(id);
   document.getElementById('chStudentSearch').value = chPickerLabel(s);
   document.getElementById('chStudentList').style.display = 'none';
-  renderDuesCheckboxes(true);
+  ncpUpdateSummary();
 }
 function chPickerSearch() {
   var inp = document.getElementById('chStudentSearch');
   var list = document.getElementById('chStudentList');
   var q = (inp.value || '').trim().toLowerCase();
-  /* a new query clears the picked student until a row is clicked */
   var picked = S.students.filter(function(x){ return x.id === chPickerStu; })[0];
   if (!picked || inp.value !== chPickerLabel(picked)) {
     chPickerStu = 0;
     document.getElementById('chStudent').value = '';
-    document.getElementById('chDues').innerHTML = '';
   }
   if (!q) { list.style.display = 'none'; list.innerHTML = ''; return; }
   var m = S.students.filter(function(s){
@@ -1663,9 +1763,7 @@ function chPickerSearch() {
   list.innerHTML = h;
   list.style.display = '';
 }
-function chPickerSync() { /* keep the input in step with the hidden select
-   (e.g. after renderFees rebuilds its options); never wipe a query the
-   user is typing */
+function chPickerSync() {
   var inp = document.getElementById('chStudentSearch');
   var sel = document.getElementById('chStudent');
   if (!inp || !sel) return;
@@ -1675,85 +1773,318 @@ function chPickerSync() { /* keep the input in step with the hidden select
   chPickerStu = id;
   inp.value = s ? chPickerLabel(s) : '';
 }
-document.addEventListener('click', function(e){ /* click outside the picker hides the list */
+document.addEventListener('click', function(e){
   var w = document.getElementById('chStudentWrap');
   var l = document.getElementById('chStudentList');
   if (w && l && !w.contains(e.target)) l.style.display = 'none';
 });
-function renderDuesCheckboxes(force) {
-  var stu = parseInt(document.getElementById('chStudent').value, 10);
-  if (!stu) { document.getElementById('chDues').innerHTML = ''; return; } /* v7.5.4 §24: no picked student -> no dues */
-  if (!force && stu === lastDuesStu && document.getElementById('chDues').innerHTML) return;
-  lastDuesStu = stu;
-  var dues = duesForStudent(stu);
-  document.getElementById('chDues').innerHTML = '<b style="font-size:13px;">Dues select karein (aik se ziada bhi — aik hi challan banega):</b><br>' + dues.map(function(d) {
-    return '<label style="display:inline-block;margin:4px 12px 4px 0;font-size:13px;"><input type="checkbox" class="chDue" value="' + esc(d.name) + '" data-amt="' + d.amount + '"> ' + esc(d.name) + ' — Rs ' + d.amount + '</label>';
-  }).join('');
+/* v7.5.8 §30 — challan popup: aik hi popup (class wise / single / new
+   admission). Koi due fix nahi: monthly fee khali khulti hai, dues har
+   dafa "+ Add Due" se naam + amount likh kar add hote hain. Bulk
+   (class wise) challan aik batch bante hain — har student ka alag
+   challan number (batch-01, -02…) aur alag Mark Paid; group ka status
+   Unpaid -> Partially Paid -> Paid. */
+var ncpMode = 'single';
+/* lastBatchMonth upar lastBatch ke paas declare hai (PDF filename ke liye) */
+var ncpOpenGroups = {}; /* batchNo -> false = band; default khula */
+function ncp$(id) { return document.getElementById(id); }
+function ncpPad2(n) { return (n < 10 ? '0' : '') + n; }
+function ncpChNo() { return 'CH-2026-' + (S.nextCh++); } /* preview jaisa format; S.nextCh ki sequence wahi */
+function ncpFillMonths(sel) {
+  if (!sel) return;
+  sel.innerHTML = MONTHS.map(function(m){ return '<option' + (m === 'November' ? ' selected' : '') + '>' + m + '</option>'; }).join('');
 }
-function addChallan() {
-  var stu = parseInt(document.getElementById('chStudent').value, 10);
-  var month = document.getElementById('chMonth').value;
-  var msg = document.getElementById('chMsg');
-  var checked = Array.prototype.slice.call(document.querySelectorAll('.chDue:checked'));
-  if (!stu || !checked.length) { msg.textContent = 'Student aur kam se kam aik due select karein.'; msg.className = 'msg err'; return; }
-  var items = checked.map(function(cb){ return {name: cb.value, amt: parseInt(cb.getAttribute('data-amt'), 10)}; });
-  var head = items[0].name;
-  if (challanExists(stu, head, month)) { msg.textContent = 'Is student ka is month ka challan pehle se bana hua hai.'; msg.className = 'msg err'; return; }
-  var total = items.reduce(function(t, i){ return t + i.amt; }, 0);
-  var genD = todayISO();
-  var c = {no: 'CH-' + (S.nextCh++), stu: stu, head: head, items: items, month: month, amt: total, status: 'unpaid', genDate: genD, dueDate: chAddDaysISO(genD, 5), lastDate: chAddDaysISO(genD, 10)};
-  S.challans.push(c);
-  lastBatch = [c.no];
-  save(); renderFees(); renderDashboard();
-  msg.textContent = 'Challan generated: ' + c.no + ' (Rs ' + total + ')'; msg.className = 'msg ok';
-  document.getElementById('batchBar').style.display = 'flex';
+function ncpFillClasses(sel) {
+  if (!sel) return;
+  sel.innerHTML = CLASSES.map(function(c){ return '<option value="' + c.id + '">' + esc(c.name) + ' — ' + esc(c.teacher) + '</option>'; }).join('');
 }
-function renderDuesBulk() {
-  var html = '<b style="font-size:13px;">Dues select karein (fee schedule ke mutabik — Monthly Tuition har class ki apni fee se):</b><br>';
-  S.feeHeads.forEach(function(h) {
-    var amtTxt = (h.name === 'Monthly Tuition Fee') ? 'class fee' : ('Rs ' + h.amount);
-    html += '<label style="display:inline-block;margin:4px 12px 4px 0;font-size:13px;"><input type="checkbox" class="chDueBulk" value="' + esc(h.name) + '"> ' + esc(h.name) + ' — ' + amtTxt + (h.cls ? ' (' + clsName(h.cls) + ')' : '') + '</label>';
-  });
-  S.charges.forEach(function(c) {
-    html += '<label style="display:inline-block;margin:4px 12px 4px 0;font-size:13px;"><input type="checkbox" class="chDueBulk" value="' + esc(c.name) + '"> ' + esc(c.name) + ' — Rs ' + c.amount + (c.cls ? ' (' + clsName(c.cls) + ')' : '') + '</label>';
-  });
-  document.getElementById('chDuesBulk').innerHTML = html;
+function ncpFillStatic() {
+  ncpFillMonths(ncp$('ncpMonthSingle')); ncpFillMonths(ncp$('ncpMonthClass')); ncpFillMonths(ncp$('ncpMonthAdm'));
+  ncpFillClasses(ncp$('ncpClass')); ncpFillClasses(ncp$('ncpAdmClass'));
 }
-function generateAllChallans(mode) {
-  var month, list;
-  if (mode === 'all') {
-    month = document.getElementById('chMonthAll').value;
-    list = S.students.filter(function(s){return s.status==='active';});
-  } else {
-    var cls = parseInt(document.getElementById('chClassAll').value, 10);
-    month = document.getElementById('chMonthClass').value;
-    list = S.students.filter(function(s){return s.status==='active' && s.cls===cls;});
+function ncpOpen() {
+  fillFeeHeadSelects(); /* #chStudent (popup) fresh */
+  ncpFillStatic();
+  ncp$('ncpFormView').hidden = false; ncp$('ncpSuccessView').hidden = true;
+  ncp$('ncpScrim').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  if (!ncp$('ncpDues').children.length) ncpAddDueRow(false);
+  ncpUpdateSummary();
+}
+function ncpClose() {
+  ncp$('ncpScrim').classList.remove('open');
+  document.body.style.overflow = '';
+  var b = ncp$('ncpOpenBtn'); if (b) b.focus();
+}
+function ncpSetMode(m) {
+  ncpMode = m;
+  var cards = document.querySelectorAll('[data-ncptype]');
+  for (var i = 0; i < cards.length; i++) {
+    var on = cards[i].getAttribute('data-ncptype') === m;
+    cards[i].classList.toggle('sel', on);
+    cards[i].setAttribute('aria-checked', on ? 'true' : 'false');
   }
-  var msg = document.getElementById('chBulkMsg');
-  var checked = Array.prototype.slice.call(document.querySelectorAll('.chDueBulk:checked')).map(function(cb){ return cb.value; });
-  if (!checked.length) { msg.textContent = 'Kam se kam aik due select karein.'; msg.className = 'msg err'; return; }
-  var made = 0, skipped = 0;
-  lastBatch = [];
-  list.forEach(function(s) {
-    var items = [];
-    checked.forEach(function(name) {
-      var h = headByName(name);
-      if (h) { if (!h.cls || h.cls === s.cls) items.push({name: h.name, amt: feeHeadAmount(h, s)}); return; }
-      var c = S.charges.filter(function(x){return x.name===name;})[0];
-      if (c && (!c.cls || c.cls === s.cls)) items.push({name: c.name, amt: c.amount});
-    });
-    if (!items.length) { skipped++; return; }
-    if (challanExists(s.id, items[0].name, month)) { skipped++; return; }
-    var total = items.reduce(function(t, i){ return t + i.amt; }, 0);
-    var genD = todayISO();
-    var ch = {no: 'CH-' + (S.nextCh++), stu: s.id, head: items[0].name, items: items, month: month, amt: total, status: 'unpaid', genDate: genD, dueDate: chAddDaysISO(genD, 5), lastDate: chAddDaysISO(genD, 10)};
-    S.challans.push(ch); lastBatch.push(ch.no); made++;
-  });
-  save(); renderFees(); renderDashboard();
-  msg.textContent = 'Generated: ' + made + ' challans' + (skipped ? ' (' + skipped + ' pehle se thay ya is class ke liye nahi, skip kiye)' : '') + '. Download ya Print neeche se karein.';
-  msg.className = 'msg ok';
-  document.getElementById('batchBar').style.display = 'flex';
+  ncp$('ncpFieldsSingle').hidden = m !== 'single';
+  ncp$('ncpFieldsClass').hidden = m !== 'class';
+  ncp$('ncpFieldsAdm').hidden = m !== 'admission';
+  ncpUpdateSummary();
 }
+function ncpCurrentClass() {
+  if (ncpMode === 'class') return parseInt(ncp$('ncpClass').value, 10);
+  if (ncpMode === 'admission') return parseInt(ncp$('ncpAdmClass').value, 10);
+  var stu = parseInt(ncp$('chStudent').value, 10);
+  var s = S.students.filter(function(x){ return x.id === stu; })[0];
+  return s ? s.cls : 0;
+}
+function ncpSelectedMonth() {
+  if (ncpMode === 'class') return ncp$('ncpMonthClass').value;
+  if (ncpMode === 'admission') return ncp$('ncpMonthAdm').value;
+  return ncp$('ncpMonthSingle').value;
+}
+function ncpMonthLabel() {
+  var start = MONTHS.indexOf(ncpSelectedMonth());
+  var count = Math.max(1, Math.min(12, parseInt(ncp$('ncpMonths').value, 10) || 1));
+  if (start < 0) start = 10; /* November */
+  var a = MONTHS[start];
+  if (count === 1) return a;
+  var b = MONTHS[(start + count - 1) % 12];
+  return a + ' – ' + b;
+}
+function ncpAddDueRow(focusIt) {
+  var row = document.createElement('div'); row.className = 'ncp-due';
+  row.innerHTML = '<input type="text" class="ncp-due-name" placeholder="Due ka naam (e.g. Transport Fee)" aria-label="Due ka naam">'
+    + '<input type="number" class="ncp-due-amt" placeholder="Amount (Rs)" min="0" step="10" aria-label="Amount">'
+    + '<button type="button" class="rm" aria-label="Due hatayein">✕</button>';
+  row.querySelector('.rm').addEventListener('click', function(){ row.remove(); ncpUpdateSummary(); });
+  row.querySelector('.ncp-due-name').addEventListener('input', ncpUpdateSummary);
+  row.querySelector('.ncp-due-amt').addEventListener('input', ncpUpdateSummary);
+  ncp$('ncpDues').appendChild(row);
+  if (focusIt !== false) row.querySelector('.ncp-due-name').focus();
+}
+function ncpCollectDues() {
+  var dues = [];
+  var rows = document.querySelectorAll('.ncp-due');
+  for (var i = 0; i < rows.length; i++) {
+    var nm = rows[i].querySelector('.ncp-due-name').value.trim();
+    var am = parseFloat(rows[i].querySelector('.ncp-due-amt').value) || 0;
+    if (nm && am > 0) dues.push({name: nm, amount: am});
+  }
+  return dues;
+}
+function ncpCompute() {
+  var fee = Math.max(0, parseFloat(ncp$('ncpFeePerMonth').value) || 0);
+  var months = Math.min(12, Math.max(1, parseInt(ncp$('ncpMonths').value, 10) || 1));
+  var dues = ncpCollectDues();
+  var duesTotal = dues.reduce(function(s, d){ return s + d.amount; }, 0);
+  var tuition = fee * months;
+  var perStudent = tuition + duesTotal;
+  var count = 1;
+  if (ncpMode === 'class') {
+    var cls = ncpCurrentClass();
+    count = S.students.filter(function(s){ return s.status === 'active' && s.cls === cls; }).length;
+  }
+  return {fee: fee, months: months, dues: dues, duesTotal: duesTotal, tuition: tuition, perStudent: perStudent, count: count, grand: perStudent * count};
+}
+function ncpUpdateSummary() {
+  ncp$('ncpGenErr').classList.remove('show');
+  var c = ncpCompute();
+  var html = '';
+  if (c.tuition > 0) html += '<div class="row"><span>Monthly Fee ' + rs(c.fee) + ' × ' + c.months + (c.months > 1 ? ' months' : ' month') + ' (' + esc(ncpMonthLabel()) + ')</span><span>' + rs(c.tuition) + '</span></div>';
+  c.dues.forEach(function(d){ html += '<div class="row"><span>' + esc(d.name) + '</span><span>' + rs(d.amount) + '</span></div>'; });
+  if (!html) html = '<div class="row"><span>Abhi kuch add nahi hua — monthly fee likhein ya due add karein.</span><span>' + rs(0) + '</span></div>';
+  if (ncpMode === 'class') {
+    html += '<div class="row total"><span>Per Student Total</span><span>' + rs(c.perStudent) + '</span></div>';
+    html += '<div class="row grand"><span>' + c.count + ' students × ' + rs(c.perStudent) + ' — ' + c.count + ' challans</span><span>' + rs(c.grand) + '</span></div>';
+    ncp$('ncpGenerateBtn').textContent = 'Generate ' + c.count + ' Challans';
+    var ci = ncp$('ncpClassInfo');
+    if (ci) ci.textContent = 'Is class mein ' + c.count + ' students hain — har student ka alag challan banega.';
+  } else {
+    html += '<div class="row total"><span>Total</span><span>' + rs(c.perStudent) + '</span></div>';
+    ncp$('ncpGenerateBtn').textContent = 'Generate Challan';
+  }
+  ncp$('ncpSummary').innerHTML = html;
+}
+function ncpMakeItems(c) {
+  var items = [];
+  if (c.tuition > 0) items.push({name: 'Monthly Tuition Fee', amt: c.tuition});
+  c.dues.forEach(function(d){ items.push({name: d.name, amt: d.amount}); });
+  return items;
+}
+function ncpNewChallan(no, stuId, head, items, month, total, extra) {
+  var genD = todayISO();
+  var ch = {no: no, stu: stuId, head: head, items: items, month: month, amt: total, status: 'unpaid', genDate: genD, dueDate: chAddDaysISO(genD, 5), lastDate: chAddDaysISO(genD, 10)};
+  if (extra) for (var k in extra) ch[k] = extra[k];
+  return ch;
+}
+function ncpSlipRows(c) {
+  var rows = '';
+  if (c.tuition > 0) rows += '<div class="srow"><span>Monthly Tuition Fee × ' + c.months + '</span><span>' + rs(c.tuition) + '</span></div>';
+  c.dues.forEach(function(d){ rows += '<div class="srow"><span>' + esc(d.name) + '</span><span>' + rs(d.amount) + '</span></div>'; });
+  return rows;
+}
+function ncpSlip(chNo, studentName, clsNameTxt, c, title) {
+  return '<div class="ncp-slip">'
+    + '<div class="sh"><b>AL-ASIF PUBLIC MIDDLE SCHOOL</b><br><span>Basti Shaikhan, Zafarabad® · Session ' + sessionLabel() + '</span><div class="st">' + (title || 'FEE CHALLAN') + '</div></div>'
+    + '<div class="meta"><span><strong>Challan No:</strong> ' + esc(chNo) + '</span><span><strong>Month:</strong> ' + esc(ncpMonthLabel()) + '</span></div>'
+    + '<div class="meta"><span><strong>Student:</strong> ' + esc(studentName) + '</span><span><strong>Class:</strong> ' + esc(clsNameTxt) + '</span></div>'
+    + ncpSlipRows(c)
+    + '<div class="stot"><span>Total Payable</span><span>' + rs(c.perStudent) + '</span></div></div>';
+}
+function ncpGenerate() {
+  var c = ncpCompute();
+  if (c.perStudent <= 0) { ncp$('ncpGenErr').classList.add('show'); return; }
+  ncp$('ncpGenErr').classList.remove('show');
+  if (ncpMode === 'admission' && !ncp$('ncpAdmName').value.trim()) {
+    ncp$('ncpAdmErr').classList.add('show');
+    ncp$('ncpAdmName').classList.add('ncp-invalid');
+    ncp$('ncpAdmName').focus();
+    return;
+  }
+  var month = ncpSelectedMonth();
+  var items = ncpMakeItems(c);
+  var head = items[0].name;
+  lastBatch = [];
+  lastBatchMonth = month;
+  if (ncpMode === 'class') {
+    var clsId = ncpCurrentClass();
+    var list = S.students.filter(function(s){ return s.status === 'active' && s.cls === clsId; });
+    if (!list.length) { ncp$('ncpGenErr').textContent = 'Is class mein koi active student nahi hai.'; ncp$('ncpGenErr').classList.add('show'); lastBatch = []; return; }
+    var batchNo = ncpChNo();
+    var made = 0, skipped = 0, madeList = [];
+    list.forEach(function(s, k) {
+      if (challanExists(s.id, head, month)) { skipped++; return; }
+      var ch = ncpNewChallan(batchNo + '-' + ncpPad2(k + 1), s.id, head, items.map(function(it){ return {name: it.name, amt: it.amt}; }), month, c.perStudent, {batch: batchNo, cls: clsId});
+      S.challans.push(ch); lastBatch.push(ch.no); made++; madeList.push({name: s.name, no: ch.no});
+    });
+    if (!made) { ncp$('ncpGenErr').textContent = 'Is class ke sab students ke challan is month ke liye pehle se ban chuke hain.'; ncp$('ncpGenErr').classList.add('show'); lastBatch = []; return; }
+    var sRows = madeList.map(function(it, k){
+      return '<div class="srow"><span>' + (k + 1) + '. ' + esc(it.name) + ' <span style="color:#555;font-size:12px;">(' + esc(it.no) + ')</span></span><span>' + rs(c.perStudent) + '</span></div>';
+    }).join('');
+    ncp$('ncpSuccessTitle').textContent = made + ' Challans Generate Ho Gaye';
+    ncp$('ncpSuccessSub').textContent = clsName(clsId) + ' ke har student ka challan alag bana hai. Recent Challans mein group ki detail khol kar har student ki fee alag alag Paid mark karein. Per student total ' + rs(c.perStudent) + ' — grand total ' + rs(c.perStudent * made) + '.' + (skipped ? ' (' + skipped + ' pehle se thay, skip kiye)' : '');
+    ncp$('ncpSlipHolder').innerHTML = '<div class="ncp-slip">'
+      + '<div class="sh"><b>AL-ASIF PUBLIC MIDDLE SCHOOL</b><br><span>Basti Shaikhan, Zafarabad® · Session ' + sessionLabel() + '</span><div class="st">FEE CHALLANS — CLASS WISE</div></div>'
+      + '<div class="meta"><span><strong>Batch:</strong> ' + esc(batchNo) + '</span><span><strong>Month:</strong> ' + esc(month) + '</span></div>'
+      + '<div class="meta"><span><strong>Class:</strong> ' + esc(clsName(clsId)) + '</span><span><strong>Students:</strong> ' + made + '</span></div>'
+      + sRows
+      + '<div class="stot"><span>Grand Total</span><span>' + rs(c.perStudent * made) + '</span></div></div>';
+  } else if (ncpMode === 'single') {
+    var stu = parseInt(ncp$('chStudent').value, 10);
+    var s = S.students.filter(function(x){ return x.id === stu; })[0];
+    if (!s) { ncp$('ncpGenErr').textContent = 'Pehle student select karein.'; ncp$('ncpGenErr').classList.add('show'); return; }
+    if (challanExists(s.id, head, month)) { ncp$('ncpGenErr').textContent = 'Is student ka is month ka challan pehle se bana hua hai.'; ncp$('ncpGenErr').classList.add('show'); return; }
+    var chNo = ncpChNo();
+    var ch = ncpNewChallan(chNo, s.id, head, items, month, c.perStudent, null);
+    S.challans.push(ch); lastBatch = [chNo];
+    ncp$('ncpSuccessTitle').textContent = 'Challan Generate Ho Gaya';
+    ncp$('ncpSuccessSub').textContent = s.name + ' ka challan tayyar hai.';
+    ncp$('ncpSlipHolder').innerHTML = ncpSlip(chNo, s.name + ' (' + s.adm + ')', clsName(s.cls), c);
+  } else {
+    var nm = ncp$('ncpAdmName').value.trim();
+    var ft = ncp$('ncpAdmFather').value.trim();
+    var aCls = ncpCurrentClass();
+    ncp$('ncpAdmErr').classList.remove('show'); ncp$('ncpAdmName').classList.remove('ncp-invalid');
+    var aNo = ncpChNo();
+    var aCh = ncpNewChallan(aNo, 0, head, items, month, c.perStudent, {stuName: nm, father: ft, cls: aCls});
+    S.challans.push(aCh); lastBatch = [aNo];
+    ncp$('ncpSuccessTitle').textContent = 'New Admission Challan Generate Ho Gaya';
+    ncp$('ncpSuccessSub').textContent = nm + ' ka admission challan tayyar hai.';
+    ncp$('ncpSlipHolder').innerHTML = ncpSlip(aNo, nm, clsName(aCls), c);
+  }
+  save(); renderFees(); renderDashboard();
+  ncp$('ncpFormView').hidden = true;
+  ncp$('ncpSuccessView').hidden = false;
+  var bb = document.getElementById('batchBar'); if (bb) bb.style.display = 'flex';
+}
+function ncpAnother() {
+  ncpSetMode('single');
+  ncp$('ncpFeePerMonth').value = '';
+  ncp$('ncpMonths').value = '1';
+  ncp$('ncpAdmName').value = ''; ncp$('ncpAdmFather').value = '';
+  ncp$('ncpDues').innerHTML = '';
+  ncpAddDueRow(false);
+  ncp$('ncpSuccessView').hidden = true;
+  ncp$('ncpFormView').hidden = false;
+  ncpUpdateSummary();
+}
+/* bulk group helpers — challans list mein per-student rows */
+function ncpStuName(c) { return c.stuName || stuName(c.stu); }
+function ncpStuCls(c) {
+  if (c.cls) return c.cls;
+  var s = S.students.filter(function(x){ return x.id === c.stu; })[0];
+  return s ? s.cls : 0;
+}
+function ncpGroupStatus(members) {
+  var paid = members.filter(function(x){ return x.status === 'paid'; }).length;
+  if (paid === members.length) return 'paid';
+  if (paid > 0) return 'partial';
+  return 'unpaid';
+}
+function ncpChallanRowHtml(c) {
+  var headTxt = c.head + ((c.items && c.items.length > 1) ? ' (+' + (c.items.length - 1) + ' more)' : '');
+  return '<tr><td>' + c.no + '</td><td><b>' + esc(ncpStuName(c)) + '</b></td><td>' + headTxt + '</td><td>' + c.month + '</td><td>' + rs(c.amt) + '</td>'
+    + '<td><span class="pill ' + (c.status === 'paid' ? 'paid' : 'unpaid') + '">' + c.status + '</span></td>'
+    + '<td>' + (c.status === 'unpaid' ? '<button class="btn btn-sm btn-navy" onclick="markPaid(\'' + c.no + '\')">Mark paid</button> ' : '')
+    + '<button class="btn btn-sm" onclick="downloadOneChallanPdf(\'' + c.no + '\')">⬇ Download</button> '
+    + '<button class="btn btn-sm" onclick="printOneChallan(\'' + c.no + '\')">🖨 Print</button></td></tr>';
+}
+function ncpChallanRowsHtml(list) {
+  var html = '';
+  var seenBatch = {};
+  for (var i = 0; i < list.length; i++) {
+    var c = list[i];
+    if (c.batch) {
+      if (seenBatch[c.batch]) continue;
+      seenBatch[c.batch] = true;
+      var members = list.filter(function(x){ return x.batch === c.batch; });
+      var total = members.reduce(function(t, x){ return t + x.amt; }, 0);
+      var paidN = members.filter(function(x){ return x.status === 'paid'; }).length;
+      var st = ncpGroupStatus(members);
+      var stTxt = st === 'paid' ? 'Paid' : (st === 'partial' ? 'Partially Paid' : 'Unpaid');
+      var open = ncpOpenGroups[c.batch] !== false;
+      html += '<tr class="ncp-bulkhead"><td colspan="7"><div class="ncp-bulkbar">'
+        + '<div class="bi"><strong>🏫 ' + esc(clsName(ncpStuCls(members[0]))) + ' — ' + members.length + ' challans</strong>'
+        + '<span>Batch ' + esc(c.batch) + ' · ' + esc(c.month) + ' · Har student ka alag challan — fee alag alag mark karein</span></div>'
+        + '<div class="ncp-bulkside"><span class="ncp-bulktotal">' + rs(total) + '</span>'
+        + '<span class="pill ' + st + '">' + stTxt + '</span>'
+        + '<span class="ncp-bulkprog">' + paidN + ' / ' + members.length + ' Paid</span>'
+        + '<button class="btn btn-sm btn-out" type="button" onclick="ncpToggleGroup(\'' + c.batch + '\')">' + (open ? 'Detail Band Karein ▴' : 'Detail Dekhein ▾') + '</button></div>'
+        + '</div></td></tr>';
+      html += '<tr class="ncp-bulkdetail" data-batch="' + esc(c.batch) + '"' + (open ? '' : ' style="display:none;"') + '><td colspan="7"><div class="ncp-student">'
+        + members.map(function(m){
+            return '<div class="ncp-srow"><span class="nm">' + esc(ncpStuName(m)) + '<small>Challan No: ' + esc(m.no) + '</small></span>'
+              + '<span class="am">' + rs(m.amt) + '</span>'
+              + '<span class="pill ' + (m.status === 'paid' ? 'paid' : 'unpaid') + '">' + m.status + '</span>'
+              + (m.status === 'unpaid' ? '<button class="btn btn-sm btn-navy" onclick="markPaid(\'' + m.no + '\')">Mark Paid</button>' : '')
+              + '<button class="btn btn-sm" onclick="downloadOneChallanPdf(\'' + m.no + '\')">⬇ Download</button> '
+              + '<button class="btn btn-sm" onclick="printOneChallan(\'' + m.no + '\')">🖨 Print</button></div>';
+          }).join('')
+        + '</div></td></tr>';
+    } else {
+      html += ncpChallanRowHtml(c);
+    }
+  }
+  return html;
+}
+function ncpToggleGroup(batch) {
+  ncpOpenGroups[batch] = ncpOpenGroups[batch] === false ? true : false;
+  renderFees();
+}
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') {
+    var sc = document.getElementById('ncpScrim');
+    if (sc && sc.classList.contains('open')) ncpClose();
+  }
+});
+['ncpFeePerMonth','ncpMonths','ncpMonthSingle','ncpMonthClass','ncpMonthAdm'].forEach(function(id){
+  var el = document.getElementById(id);
+  if (el) { el.addEventListener('input', ncpUpdateSummary); el.addEventListener('change', ncpUpdateSummary); }
+});
+['ncpClass','ncpAdmClass','chStudent'].forEach(function(id){
+  var el = document.getElementById(id);
+  if (el) el.addEventListener('change', ncpUpdateSummary);
+});
+ncpFillStatic();
 function printAllChallans() {
   if (!S.challans.length) { alert('Koi challan nahi hai.'); return; }
   lastBatch = S.challans.map(function(c){ return c.no; });
@@ -1779,39 +2110,7 @@ function dedupeChallans() {
   save(); renderFees(); renderDashboard();
   alert(removed + ' duplicate challan(s) remove kar diye gaye.');
 }
-function generateCharge() {
-  var stu = parseInt(document.getElementById('cgStudent').value, 10);
-  var ch = S.charges.filter(function(c){ return c.name === document.getElementById('cgCharge').value; })[0];
-  var month = document.getElementById('cgMonth').value;
-  var msg = document.getElementById('cgMsg');
-  if (!stu || !ch) { msg.textContent = 'Student aur charge select karein.'; msg.className = 'msg err'; return; }
-  var genD = todayISO();
-  var c = {no: 'CH-' + (S.nextCh++), stu: stu, head: ch.name, month: month, amt: ch.amount, status: 'unpaid', genDate: genD, dueDate: chAddDaysISO(genD, 5), lastDate: chAddDaysISO(genD, 10)};
-  S.challans.push(c); lastBatch = [c.no];
-  var keepCh = document.getElementById('cgCharge').value;
-  save(); renderFees(); renderDashboard();
-  var cg = document.getElementById('cgCharge'); if (cg) cg.value = keepCh;
-  msg.textContent = 'Charge challan generated: ' + c.no; msg.className = 'msg ok';
-  document.getElementById('batchBar').style.display = 'flex';
-}
-function addFeeHead() {
-  var name = document.getElementById('fhName').value.trim();
-  var amt = parseInt(document.getElementById('fhAmt').value, 10);
-  var freq = document.getElementById('fhFreq').value;
-  var cls = document.getElementById('fhCls').value;
-  var msg = document.getElementById('fhMsg');
-  if (!name || !amt) { msg.textContent = 'Fee name aur amount zaroori hain.'; msg.className = 'msg err'; return; }
-  if (headByName(name)) { msg.textContent = 'Ye fee type pehle se hai.'; msg.className = 'msg err'; return; }
-  S.feeHeads.push({name: name, amount: amt, freq: freq, cls: cls === '' ? '' : parseInt(cls, 10)});
-  save(); renderFees();
-  msg.textContent = 'Fee type added: ' + name; msg.className = 'msg ok';
-  document.getElementById('fhName').value = ''; document.getElementById('fhAmt').value = '';
-}
-function delFeeHeadAt(i) {
-  if (!confirm('Delete this fee type?')) return;
-  S.feeHeads.splice(i, 1);
-  save(); renderFees();
-}
+/* v7.5.8: generateCharge / addFeeHead / delFeeHeadAt khatam — challan popup + dues rows cover them; feeHeads data + Settings list untouched. */
 function arrearsFor(stuId, excludeNos) {
   var sum = 0;
   S.challans.forEach(function(c) {
@@ -1830,7 +2129,7 @@ function downloadBatchCsv() {
     var s = S.students.filter(function(x){return x.id===c.stu;})[0] || {};
     var arr = arrearsFor(c.stu, [c.no]);
     var items = (c.items || [{name:c.head, amt:c.amt}]).map(function(it){ return it.name + ' Rs ' + it.amt; }).join('; ');
-    return {challan_no:c.no, admission_no:s.adm||'', student:s.name||'', father:s.father||'', class:clsName(s.cls), fee_head:c.head, items:items, month:c.month, amount:c.amt, arrears:arr, total_due:c.amt+arr, status:c.status};
+    return {challan_no:c.no, admission_no:s.adm||'', student:c.stuName||s.name||'', father:c.father||s.father||'', class:clsName(c.cls||s.cls), fee_head:c.head, items:items, month:c.month, amount:c.amt, arrears:arr, total_due:c.amt+arr, status:c.status}; /* v7.5.8: admission challan */
   });
   download('alasif-challans-' + stamp() + '.csv', new Blob([toCSV(headers, rows)], {type: 'text/csv'}));
 }
@@ -1849,6 +2148,7 @@ function chDatesFor(c) {
 }
 function challanCard(c) {
   var s = S.students.filter(function(x){return x.id===c.stu;})[0] || {};
+  if (c.stuName) s = {name: c.stuName, father: c.father || '', adm: '', bform: '', contact: '', cls: c.cls}; /* v7.5.8: new-admission challan */
   var arr = arrearsFor(c.stu, [c.no]);
   var logo = document.querySelector('.logoimg').src;
   var ym = '2026-' + ('0' + (MONTHS.indexOf(c.month) + 1)).slice(-2);
@@ -1927,12 +2227,11 @@ function chFilterPopulate() {
 }
 function challanMatchesFilter(c) {
   if (chFilterCls) {
-    var s = S.students.filter(function (x) { return x.id === c.stu; })[0];
-    if (!s || s.cls !== chFilterCls) return false;
+    if (ncpStuCls(c) !== chFilterCls) return false; /* v7.5.8: admission challan ka cls khud par hota hai */
   }
   if (chFilterQ) {
     var q = chFilterQ.toLowerCase();
-    if (stuName(c.stu).toLowerCase().indexOf(q) < 0 && String(c.no).toLowerCase().indexOf(q) < 0) return false;
+    if (ncpStuName(c).toLowerCase().indexOf(q) < 0 && String(c.no).toLowerCase().indexOf(q) < 0) return false;
   }
   return true;
 }
@@ -1958,21 +2257,9 @@ function resetChallanFilters() { /* leaving the Challans screen — filters do n
 function renderFees() {
   chFilterPopulate();
   fillFeeHeadSelects();
-  renderDuesCheckboxes();
-  renderDuesBulk();
-  document.getElementById('fhList').innerHTML = S.feeHeads.map(function(h, i) {
-    return '<div style="font-size:13px;padding:4px 0;">' + esc(h.name) + ' — ' + rs(h.amount) + ' (' + h.freq + (h.cls ? ', ' + clsName(h.cls) : ', all classes') + ') <button class="btn btn-sm btn-red" onclick="delFeeHeadAt(' + i + ')">Delete</button></div>';
-  }).join('');
+  /* v7.5.8: dues checkboxes / bulk dues / fee-type list wale cards khatam — challan list hi render hoti hai (bulk = expandable group) */
   var chListShown = S.challans.filter(challanMatchesFilter);
-  document.getElementById('chRows').innerHTML = chListShown.map(function(c) {
-    var headTxt = c.head + ((c.items && c.items.length > 1) ? ' (+' + (c.items.length - 1) + ' more)' : '');
-    return '<tr><td>' + c.no + '</td><td><b>' + esc(stuName(c.stu)) + '</b></td><td>' + headTxt + '</td><td>' + c.month + '</td><td>' + rs(c.amt) + '</td>'
-      + '<td><span class="pill ' + (c.status==='paid'?'paid':'unpaid') + '">' + c.status + '</span></td>'
-      + '<td>' + (c.status==='unpaid' ? '<button class="btn btn-sm btn-navy" onclick="markPaid(\'' + c.no + '\')">Mark paid</button> ' : '')
-      + '<button class="btn btn-sm" onclick="downloadOneChallanPdf(\'' + c.no + '\')">⬇ Download</button> '
-      + '<button class="btn btn-sm" onclick="printOneChallan(\'' + c.no + '\')">🖨 Print</button></td></tr>';
-  }).join('');
-  /* v7.5.3 §21: count line + Clear button, only while a filter is active */
+  document.getElementById('chRows').innerHTML = ncpChallanRowsHtml(chListShown);
   var chActive = !!(chFilterQ || chFilterCls);
   var cntEl = document.getElementById('chFilterCount');
   var clrEl = document.getElementById('chFilterClear');
@@ -2867,9 +3154,9 @@ function fillSelects() {
   setHtml('promoteClass', opts);
   document.getElementById('nsClass').innerHTML = opts;
   document.getElementById('attClass').innerHTML = opts;
-  document.getElementById('chClassAll').innerHTML = opts;
+  setHtml('chClassAll', opts); /* v7.5.8: bulk card khatam — agar element na ho to no-op */
   document.getElementById('sfClass').innerHTML = opts;
-  document.getElementById('fhCls').innerHTML = '<option value="">All classes</option>' + opts;
+  setHtml('fhCls', '<option value="">All classes</option>' + opts); /* v7.5.8: Add Fee Type card khatam */
   document.getElementById('exCat').innerHTML = EXP_CATS.map(function(c){ return '<option>' + c + '</option>'; }).join('');
   document.getElementById('chStudent').innerHTML = S.students.map(function(s){ return '<option value="' + s.id + '">' + esc(s.name) + ' (' + s.adm + ')</option>'; }).join('');
   var teachers = [];
@@ -3505,7 +3792,7 @@ function downloadChallansPdf() {
   document.getElementById('printArea').innerHTML = pages.join('');
   document.body.classList.add('print-mode');
   document.body.classList.add('pdf-mode');
-  var mm = document.getElementById('chMonth') ? (document.getElementById('chMonth').value || '') : '';
+  var mm = lastBatchMonth || ''; /* v7.5.8: #chMonth card khatam */
   pdfDownload('Challans-' + mm + '.pdf', { margin: 5 }); /* v7.5.5 §28: 5mm printer-safe margin */
 }
 function downloadAllResultCardsPdf() {

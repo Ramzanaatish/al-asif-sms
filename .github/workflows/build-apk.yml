@@ -1,6 +1,8 @@
 name: Build APK
 
-# Push karte hi APK ban jata hai. Actions tab se "app-debug" artifact download karein.
+# Push karte hi APK ban jata hai. Actions tab se "app-release" artifact download karein.
+# Release APK aik FIXED keystore se sign hoti hai (GitHub secrets) — har nayi APK
+# purani wali ko update karti hai, alag app ban kar install nahi hoti.
 on:
   push:
     branches: [ main, capacitor-v7 ]
@@ -35,14 +37,20 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Build debug APK
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
+      - name: Decode release keystore
+        run: printf '%s' "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/alasif-release.keystore
+
+      - name: Build release APK
+        env:
+          KEYSTORE_FILE: ${{ github.workspace }}/android/app/alasif-release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
         working-directory: android
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: app-release
+          path: android/app/build/outputs/apk/release/app-release.apk
