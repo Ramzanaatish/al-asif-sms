@@ -3496,6 +3496,10 @@ async function syncChallansPush() {
 async function syncChallansPull() {
   var months = {};
   S.challans.forEach(function(ch){ months[ch.month] = true; });
+  /* v7.5.9 fix: pull sirf un months ka hota tha jinke local challan pehle se hon —
+     naye phone (ya naye month) par server wale challan kabhi nazar nahi aate the.
+     Is liye saal ke 12 mahine hamesha pull karein. */
+  MONTHS.forEach(function(m){ months[m] = true; });
   var mkeys = Object.keys(months);
   for (var i = 0; i < mkeys.length; i++) {
     var list = await syncApi('/api/fees/challans?month=' + monthNum(mkeys[i]) + '&year=' + SYNC_YEAR);
@@ -3746,6 +3750,24 @@ function pdfDownload(filename, pdfOpts) {
       };
       reader.onerror = function() { pdfFail(new Error('PDF read nahi ho saki')); };
       reader.readAsDataURL(blob);
+      return;
+    }
+    // v7.5.9 — PC software (Electron): save through the main process (preload
+    // exposes window.alasif.savePdf). Electron 34's download manager reports
+    // blob: downloads as 'completed' without ever writing the file, so the
+    // anchor-download path below is NOT used here. Main writes the file to
+    // Downloads and reveals it, then we confirm with the exact path.
+    if (window.alasif && window.alasif.savePdf) {
+      var reader2 = new FileReader();
+      reader2.onloadend = function() {
+        var b64 = String(reader2.result || '').split(',')[1] || '';
+        window.alasif.savePdf(pdfName, b64).then(function(res) {
+          if (res && res.ok) { pdfDone(); alert('PDF save ho gayi: ' + res.path); }
+          else { pdfFail(new Error((res && res.error) ? res.error : 'PDF save nahi ho saki')); }
+        }).catch(function(e) { pdfFail(e); });
+      };
+      reader2.onerror = function() { pdfFail(new Error('PDF read nahi ho saki')); };
+      reader2.readAsDataURL(blob);
       return;
     }
     var url = URL.createObjectURL(blob);
