@@ -196,7 +196,7 @@ input.ncp-invalid { border-color: var(--red); background: #fbeae9; }
   .challan { border: 1.5px solid #222; border-radius: 6px; padding: 4px 7px; font-size: 10px; height: 7.0cm; overflow: hidden; } /* v7.5.5 §28: 7.0cm so 4 rows fit the 287mm usable height at 5mm margins */
   .challan .ch-top { display: block; position: relative; text-align: center; border-bottom: 1px solid #222; padding-bottom: 3px; margin-bottom: 3px; }
   .challan .ch-top img { position: absolute; left: 0; top: 0; }
-  .challan .ch-top .ch-no { position: absolute; right: 0; top: 16px; }
+  .challan .ch-top .ch-no { position: absolute; right: 0; top: 16px; white-space: nowrap; }
   .challan .ch-top img { width: 30px; height: 30px; object-fit: contain; }
   .challan .ch-top b { font-size: 11px; }
   .challan table { font-size: 10px; }
@@ -456,7 +456,10 @@ input.ncp-invalid { border-color: var(--red); background: #fbeae9; }
         <h3>Challans</h3>
         <div class="formrow">
           <button class="btn btn-out" onclick="printAllChallans()">🖨 Print All Challans (A4)</button>
+          <button class="btn btn-out" onclick="downloadFilteredChallansPdf()">⬇ Download challans (PDF)</button>
           <button class="btn btn-out" onclick="dedupeChallans()">Remove duplicate challans</button>
+          <button class="btn btn-out" onclick="deleteFilteredUnpaidChallans()">🗑 Delete shown unpaid challans</button>
+          <button class="btn btn-out" onclick="deleteAllChallans()">🗑 Saare challan delete karein</button>
         </div>
         <div class="formrow" id="batchBar" style="display:none;margin-top:10px;">
           <button class="btn btn-out" onclick="downloadChallansPdf()">⬇ Download challans (PDF)</button>
@@ -466,9 +469,11 @@ input.ncp-invalid { border-color: var(--red); background: #fbeae9; }
         <div class="formrow" id="chFilterBar" style="margin-top:10px;">
           <input id="chSearch" placeholder="Search by student name (ya challan no.)" oninput="applyChallanFilter()" style="flex:2;">
           <select id="chClassFilter" onchange="applyChallanFilter()"></select>
+          <select id="chMonthFilter" onchange="applyChallanFilter()"></select>
           <span class="msg" id="chFilterCount" style="display:none;"></span>
           <button class="btn btn-out" id="chFilterClear" onclick="clearChallanFilters()" style="display:none;">✕ Clear</button>
         </div>
+        <div class="msg" id="chMonthSummary" style="display:none;margin-top:6px;"></div>
         <div class="tblwrap"><table>
           <tr><th>Challan No</th><th>Student</th><th>Fee Head</th><th>Month</th><th>Amount</th><th>Status</th><th></th></tr>
           <tbody id="chRows"></tbody>
@@ -1127,7 +1132,7 @@ function seedState() {
     showPrincipalSign: true,
     nextCh: 1001, nextStu: 218, nextExp: 5, /* v7.5.5 §26: 217 real students, no demo challans */
     sync: {url:'http://127.0.0.1:8000', user:'', token:'', lastSync:'', connected:false, auto:true, demoAsked:false},
-    syncMap: {}, syncMapCh: {}, syncMapExp: {}, syncMapStaff: {}, syncDeleted: [], customSubjects: [], deviceId: '', license: null
+    syncMap: {}, syncMapCh: {}, syncMapExp: {}, syncMapStaff: {}, syncDeleted: [], syncDeletedCh: [], customSubjects: [], deviceId: '', license: null
   };
 }
 var SUBJECTS_JUNIOR = ['English','Urdu','Maths','Islamiat','General Knowledge','Drawing'];
@@ -1278,6 +1283,7 @@ function migrate(st) {
   if (!st.syncMapExp) st.syncMapExp = {};
   if (!st.syncMapStaff) st.syncMapStaff = {};
   if (!st.syncDeleted) st.syncDeleted = [];
+  if (!st.syncDeletedCh) st.syncDeletedCh = [];
   if (st.nextExp === undefined) st.nextExp = (st.expenses ? st.expenses.length : 0) + 1;
   st.expenses.forEach(function(e) { if (e.id === undefined) e.id = st.nextExp++; });
   var URDU_STUDENTS = {'A-101':['احمد رضا','محمد رضا'],'A-102':['فاطمہ نور','نور محمد'],'A-103':['بلال حسین','حسین احمد'],'A-104':['عائشہ خان','خان محمد'],'A-105':['عثمان علی','علی رضا'],'A-106':['زینب بی بی','محمد اسلم'],'A-107':['حسن محمود','محمود احمد'],'A-108':['مریم صدیقی','صدیقی احمد'],'A-109':['عمر فاروق','فاروق احمد'],'A-110':['حرا ملک','ملک آصف'],'A-111':['دانش اقبال','اقبال حسین'],'A-112':['ثنا طارق','طارق محمود']};
@@ -2009,6 +2015,12 @@ function ncpAnother() {
 }
 /* bulk group helpers — challans list mein per-student rows */
 function ncpStuName(c) { return c.stuName || stuName(c.stu); }
+/* v7.5.10: father name under the student name in challan rows (admission challan stu=0 → none) */
+function ncpStuFather(c) {
+  if (c.father) return c.father;
+  var s = S.students.filter(function(x){ return x.id === c.stu; })[0];
+  return s ? (s.father || '') : '';
+}
 function ncpStuCls(c) {
   if (c.cls) return c.cls;
   var s = S.students.filter(function(x){ return x.id === c.stu; })[0];
@@ -2022,7 +2034,8 @@ function ncpGroupStatus(members) {
 }
 function ncpChallanRowHtml(c) {
   var headTxt = c.head + ((c.items && c.items.length > 1) ? ' (+' + (c.items.length - 1) + ' more)' : '');
-  return '<tr><td>' + c.no + '</td><td><b>' + esc(ncpStuName(c)) + '</b></td><td>' + headTxt + '</td><td>' + c.month + '</td><td>' + rs(c.amt) + '</td>'
+  var fth = ncpStuFather(c);
+  return '<tr><td>' + c.no + '</td><td><b>' + esc(ncpStuName(c)) + '</b>' + (fth ? '<br><small style="color:#555;">Father: ' + esc(fth) + '</small>' : '') + '</td><td>' + headTxt + '</td><td>' + c.month + '</td><td>' + rs(c.amt) + '</td>'
     + '<td><span class="pill ' + (c.status === 'paid' ? 'paid' : 'unpaid') + '">' + c.status + '</span></td>'
     + '<td>' + (c.status === 'unpaid' ? '<button class="btn btn-sm btn-navy" onclick="markPaid(\'' + c.no + '\')">Mark paid</button> ' : '')
     + '<button class="btn btn-sm" onclick="downloadOneChallanPdf(\'' + c.no + '\')">⬇ Download</button> '
@@ -2052,7 +2065,8 @@ function ncpChallanRowsHtml(list) {
         + '</div></td></tr>';
       html += '<tr class="ncp-bulkdetail" data-batch="' + esc(c.batch) + '"' + (open ? '' : ' style="display:none;"') + '><td colspan="7"><div class="ncp-student">'
         + members.map(function(m){
-            return '<div class="ncp-srow"><span class="nm">' + esc(ncpStuName(m)) + '<small>Challan No: ' + esc(m.no) + '</small></span>'
+            var fth = ncpStuFather(m);
+            return '<div class="ncp-srow"><span class="nm">' + esc(ncpStuName(m)) + '<small>Challan No: ' + esc(m.no) + '</small>' + (fth ? '<small>Father: ' + esc(fth) + '</small>' : '') + '</span>'
               + '<span class="am">' + rs(m.amt) + '</span>'
               + '<span class="pill ' + (m.status === 'paid' ? 'paid' : 'unpaid') + '">' + m.status + '</span>'
               + (m.status === 'unpaid' ? '<button class="btn btn-sm btn-navy" onclick="markPaid(\'' + m.no + '\')">Mark Paid</button>' : '')
@@ -2140,8 +2154,18 @@ function chAddDaysISO(iso, n) {
   d.setDate(d.getDate() + n);
   return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
 }
+/* v7.5.12: server-pulled challans carry no genDate/dueDate/lastDate, so
+   their receipts showed blank Last/Due dates. Fallback: derive gen from
+   the challan month (1st of the month; year from the challan number, else
+   the current year) and compute due/last from it exactly as before
+   (+5/+10). Challans that already have dates render exactly as before. */
 function chDatesFor(c) {
   var gen = c.genDate || '';
+  if (!gen && MONTHS.indexOf(c.month) >= 0) {
+    var m = /CH-(\d{4})-/.exec(c.no || '');
+    var y = m ? m[1] : String(new Date().getFullYear());
+    gen = y + '-' + ('0' + (MONTHS.indexOf(c.month) + 1)).slice(-2) + '-01';
+  }
   var due = c.dueDate || (gen ? chAddDaysISO(gen, 5) : '');
   var last = c.lastDate || (gen ? chAddDaysISO(gen, 10) : '');
   return { due: due ? dateEn(due) : '', last: last ? dateEn(last) : '' };
@@ -2156,7 +2180,7 @@ function challanCard(c) {
   var dts = chDatesFor(c);
   var itemRows = items.map(function(it){ return '<tr><td>' + headUrdu(it.name) + '</td><td>' + rs(it.amt) + '</td></tr>'; }).join('');
   return '<div class="challan urdu">'
-    + '<div class="ch-top"><img src="' + logo + '" alt="logo"><div style="flex:1;text-align:center;"><b>الآصف پبلک مڈل سکول بستی شیخان، ظفر آباد®</b><br>سیشن ' + sessionLabel() + '<br><b>Fee Receipt — ' + monthUrdu(ym) + '</b></div><div class="ch-no" style="text-align:left;">نمبر: <b>' + c.no + '</b><br>حالت: <b>' + (c.status==='paid' ? 'ادا شدہ' : 'بقایا') + '</b></div></div>'
+    + '<div class="ch-top"><img src="' + logo + '" alt="logo"><div style="flex:1;text-align:center;"><b>الآصف پبلک مڈل سکول بستی شیخان، ظفر آباد®&#x200F;</b><br>سیشن ' + sessionLabel() + '<br><div style="display:flex;justify-content:space-between;direction:ltr;"><b>Fee Receipt</b><b>' + monthUrdu(ym) + '</b></div></div><div class="ch-no" style="text-align:left;white-space:nowrap;">نمبر: <b dir="ltr">' + c.no + '</b></div></div>'
     + '<table><tr><td>طالب علم:</td><td><b>' + esc(stuUrdu(s)) + '</b></td><td>داخلہ نمبر:</td><td>' + esc(s.adm||'') + '</td></tr>'
     + '<tr><td>والد کا نام:</td><td>' + esc(fatherUrdu(s)) + '</td><td>جماعت:</td><td>' + clsUrdu(s.cls) + '</td></tr>'
     + '<tr><td>ب فارم:</td><td>' + esc(s.bform||'-') + '</td><td>رابطہ:</td><td>' + esc(s.contact||'-') + '</td></tr></table>'
@@ -2182,6 +2206,45 @@ function printChallans() {
 function markPaid(no) {
   var c = S.challans.filter(function(x){return x.no===no;})[0];
   if (c) { c.status = 'paid'; save(); renderFees(); renderDashboard(); }
+}
+/* v7.5.11: bulk delete of extra/test challans — ONLY the unpaid ones in the
+   currently shown (filtered) list. Paid challans are real fee records and
+   are NEVER deleted; admission challans (stu=0) are excluded too. Deleted
+   server ids go to S.syncDeletedCh so syncChallansPull() does not bring
+   them back (the server has no challan DELETE endpoint). */
+function deleteFilteredUnpaidChallans() {
+  if (!S.syncDeletedCh) S.syncDeletedCh = [];
+  var shown = S.challans.filter(challanMatchesFilter);
+  var targets = shown.filter(function(c){ return c.status === 'unpaid' && c.stu !== 0; });
+  if (!targets.length) { alert('Is filter mein koi unpaid challan nahi hai.'); return; }
+  var total = 0; targets.forEach(function(c){ total += c.amt; });
+  var lbl = chFilterMon || 'Filtered';
+  if (!confirm(targets.length + ' unpaid challan delete karein? (' + lbl + ' · Total ' + rs(total) + ')\nPaid challan delete nahi honge — ye wapas nahi aayenge.')) return;
+  var delNos = {}, delSrv = [];
+  targets.forEach(function(c){
+    delNos[c.no] = true;
+    if (c.srv && S.syncDeletedCh.indexOf(c.srv) < 0) { S.syncDeletedCh.push(c.srv); delSrv.push(c.srv); }
+  });
+  if (S.syncMapCh) Object.keys(S.syncMapCh).forEach(function(k){ if (delNos[k] || delSrv.indexOf(S.syncMapCh[k]) >= 0) delete S.syncMapCh[k]; });
+  S.challans = S.challans.filter(function(c){ return !delNos[c.no]; });
+  save(); renderFees(); renderDashboard();
+  alert(targets.length + ' unpaid challan delete kar diye gaye.');
+}
+/* v7.5.12: clear ALL challans (fresh start) — every month, paid AND unpaid,
+   including admission challans (stu=0). Server ids go to S.syncDeletedCh so
+   syncChallansPull() does not bring them back. Students, fee heads, marks,
+   attendance, expenses and settings are NOT touched; nextCh is not reset. */
+function deleteAllChallans() {
+  if (!S.syncDeletedCh) S.syncDeletedCh = [];
+  var all = S.challans.slice();
+  if (!all.length) { alert('Koi challan nahi hai.'); return; }
+  var total = 0; all.forEach(function(c){ total += c.amt; });
+  if (!confirm(all.length + ' challan delete karein? (Total ' + rs(total) + ')\nPaid challan bhi delete honge — ye wapas nahi aayenge.')) return;
+  all.forEach(function(c){ if (c.srv && S.syncDeletedCh.indexOf(c.srv) < 0) S.syncDeletedCh.push(c.srv); });
+  S.challans = [];
+  if (S.syncMapCh) S.syncMapCh = {};
+  save(); renderFees(); renderDashboard();
+  alert(all.length + ' challan delete kar diye gaye.');
 }
 /* v7.5.4 §23 — per-row Download + Print (Nelson 22:05): kisi bhi generated
    challan ko kisi bhi waqt alag se download AUR print kiya ja sake.
@@ -2219,13 +2282,20 @@ function printOneChallan(no) {
 /* v7.5.3 §21 — challan list search + class filter (Nelson 21:50).
    Filters touch ONLY the on-screen list: printAllChallans() still prints
    ALL challans from S.challans; markPaid() works on a filtered row. */
-var chFilterQ = '', chFilterCls = 0;
+var chFilterQ = '', chFilterCls = 0, chFilterMon = '';
 function chFilterPopulate() {
   var sel = document.getElementById('chClassFilter');
   if (!sel || sel.options.length) return; /* populate once — never reset the selection */
   sel.innerHTML = '<option value="0">All classes</option>' + CLASSES.map(function (c) { return '<option value="' + c.id + '">' + c.name + '</option>'; }).join('');
 }
+/* v7.5.10: month filter — populate once, same pattern as chFilterPopulate */
+function chMonthPopulate() {
+  var sel = document.getElementById('chMonthFilter');
+  if (!sel || sel.options.length) return;
+  sel.innerHTML = '<option value="">All months</option>' + MONTHS.map(function (m) { return '<option value="' + m + '">' + m + '</option>'; }).join('');
+}
 function challanMatchesFilter(c) {
+  if (chFilterMon && c.month !== chFilterMon) return false;
   if (chFilterCls) {
     if (ncpStuCls(c) !== chFilterCls) return false; /* v7.5.8: admission challan ka cls khud par hota hai */
   }
@@ -2238,33 +2308,51 @@ function challanMatchesFilter(c) {
 function applyChallanFilter() {
   var qEl = document.getElementById('chSearch');
   var cEl = document.getElementById('chClassFilter');
+  var mEl = document.getElementById('chMonthFilter');
   chFilterQ = qEl ? qEl.value.trim() : '';
   chFilterCls = cEl ? (parseInt(cEl.value, 10) || 0) : 0;
+  chFilterMon = mEl ? mEl.value : '';
   renderFees();
 }
 function clearChallanFilters() {
-  chFilterQ = ''; chFilterCls = 0;
+  chFilterQ = ''; chFilterCls = 0; chFilterMon = '';
   var qEl = document.getElementById('chSearch'); if (qEl) qEl.value = '';
   var cEl = document.getElementById('chClassFilter'); if (cEl) cEl.value = '0';
+  var mEl = document.getElementById('chMonthFilter'); if (mEl) mEl.value = '';
   renderFees();
 }
 function resetChallanFilters() { /* leaving the Challans screen — filters do not persist */
   var qEl = document.getElementById('chSearch');
   var cEl = document.getElementById('chClassFilter');
-  if (!qEl || !cEl) return;
-  if (chFilterQ || chFilterCls || qEl.value || cEl.value !== '0') clearChallanFilters();
+  var mEl = document.getElementById('chMonthFilter');
+  if (!qEl || !cEl || !mEl) return;
+  if (chFilterQ || chFilterCls || chFilterMon || qEl.value || cEl.value !== '0' || mEl.value) clearChallanFilters();
 }
 function renderFees() {
   chFilterPopulate();
+  chMonthPopulate();
   fillFeeHeadSelects();
   /* v7.5.8: dues checkboxes / bulk dues / fee-type list wale cards khatam — challan list hi render hoti hai (bulk = expandable group) */
   var chListShown = S.challans.filter(challanMatchesFilter);
   document.getElementById('chRows').innerHTML = ncpChallanRowsHtml(chListShown);
-  var chActive = !!(chFilterQ || chFilterCls);
+  var chActive = !!(chFilterQ || chFilterCls || chFilterMon);
   var cntEl = document.getElementById('chFilterCount');
   var clrEl = document.getElementById('chFilterClear');
   if (cntEl) { cntEl.style.display = chActive ? '' : 'none'; if (chActive) cntEl.textContent = chListShown.length + ' / ' + S.challans.length + ' challans dikhaye ja rahe hain'; }
   if (clrEl) clrEl.style.display = chActive ? '' : 'none';
+  /* v7.5.10: by-month summary — always computed from the shown list */
+  var sumEl = document.getElementById('chMonthSummary');
+  if (sumEl) {
+    if (chActive) {
+      var tot = 0, paidRs = 0, paidN = 0, arrRs = 0, arrN = 0;
+      chListShown.forEach(function(c){ tot += c.amt; if (c.status === 'paid') { paidRs += c.amt; paidN++; } else { arrRs += c.amt; arrN++; } });
+      var lbl = chFilterMon || 'Filtered';
+      sumEl.style.display = '';
+      sumEl.textContent = lbl + ': ' + chListShown.length + ' challans · Total ' + rs(tot) + ' · Paid ' + rs(paidRs) + ' (' + paidN + ' paid) · Arrears ' + rs(arrRs) + ' (' + arrN + ' unpaid)';
+    } else {
+      sumEl.style.display = 'none';
+    }
+  }
 }
 
 /* ---------- exams ---------- */
@@ -3504,6 +3592,8 @@ async function syncChallansPull() {
   for (var i = 0; i < mkeys.length; i++) {
     var list = await syncApi('/api/fees/challans?month=' + monthNum(mkeys[i]) + '&year=' + SYNC_YEAR);
     list.forEach(function(r){
+      /* v7.5.11: deleted challan wapas na aaye — server ke paas DELETE endpoint nahi hai */
+      if (S.syncDeletedCh && S.syncDeletedCh.indexOf(r.id) >= 0) return;
       var local = S.challans.filter(function(x){ return x.srv === r.id; })[0];
       if (!local) {
         var rev = {}; Object.keys(S.syncMap).forEach(function(lid){ rev[S.syncMap[lid]] = Number(lid); });
@@ -3674,6 +3764,7 @@ function pdfDownload(filename, pdfOpts) {
   var pb4 = document.querySelector('button[onclick="downloadGeneratedReportPdf()"]'); if (pb4) pdfBtns.push(pb4);
   var pb5 = document.querySelector('button[onclick="downloadReportPdf()"]'); if (pb5) pdfBtns.push(pb5);
   var pb2 = document.querySelector('button[onclick="downloadChallansPdf()"]'); if (pb2) pdfBtns.push(pb2);
+  var pb2b = document.querySelector('button[onclick="downloadFilteredChallansPdf()"]'); if (pb2b) pdfBtns.push(pb2b); /* v7.5.10 */
   var pb6 = document.querySelectorAll('button[onclick^="downloadOneChallanPdf("]'); for (var pb6i = 0; pb6i < pb6.length; pb6i++) pdfBtns.push(pb6[pb6i]); /* v7.5.4 §23 */
   function pdfBtnsEnable() { pdfBtns.forEach(function(b){ b.disabled = false; }); }
   function pdfProg(msg) {
@@ -3816,6 +3907,25 @@ function downloadChallansPdf() {
   document.body.classList.add('pdf-mode');
   var mm = lastBatchMonth || ''; /* v7.5.8: #chMonth card khatam */
   pdfDownload('Challans-' + mm + '.pdf', { margin: 5 }); /* v7.5.5 §28: 5mm printer-safe margin */
+}
+/* v7.5.10: download the CURRENTLY SHOWN (filtered) challan list — same
+   .chpage layout + pdfDownload path as the batch download, so the Electron
+   IPC fix applies. Filename reflects the active month/class filter. */
+function downloadFilteredChallansPdf() {
+  var list = S.challans.filter(challanMatchesFilter);
+  if (!list.length) { alert('Koi challan nahi hai.'); return; }
+  setLandscape(false);
+  var pages = [];
+  for (var i = 0; i < list.length; i += 8) {
+    pages.push('<div class="chpage"><div class="chgrid">' + list.slice(i, i+8).map(challanCard).join('') + '</div></div>');
+  }
+  document.getElementById('printArea').innerHTML = pages.join('');
+  document.body.classList.add('print-mode');
+  document.body.classList.add('pdf-mode');
+  var fn = 'Challans';
+  if (chFilterMon) fn += '-' + chFilterMon;
+  if (chFilterCls) fn += '-' + clsName(chFilterCls).replace(/[^A-Za-z0-9]/g, '');
+  pdfDownload(fn + '.pdf', { margin: 5 });
 }
 function downloadAllResultCardsPdf() {
   var term = document.getElementById('rptTerm').value;
