@@ -1132,7 +1132,7 @@ function seedState() {
     showPrincipalSign: true,
     nextCh: 1001, nextStu: 218, nextExp: 5, /* v7.5.5 §26: 217 real students, no demo challans */
     sync: {url:'http://127.0.0.1:8000', user:'', token:'', lastSync:'', connected:false, auto:true, demoAsked:false},
-    syncMap: {}, syncMapCh: {}, syncMapExp: {}, syncMapStaff: {}, syncDeleted: [], syncDeletedCh: [], customSubjects: [], deviceId: '', license: null
+    syncMap: {}, syncMapCh: {}, syncMapExp: {}, syncMapStaff: {}, syncDeleted: [], syncDeletedCh: [], syncDeletedExp: [], syncDeletedStu: [], syncDeletedStaff: [], dirtyClassFees: {}, dirtyAtt: {}, dirtyMarks: {}, syncV76: 0, customSubjects: [], deviceId: '', license: null
   };
 }
 var SUBJECTS_JUNIOR = ['English','Urdu','Maths','Islamiat','General Knowledge','Drawing'];
@@ -1284,6 +1284,18 @@ function migrate(st) {
   if (!st.syncMapStaff) st.syncMapStaff = {};
   if (!st.syncDeleted) st.syncDeleted = [];
   if (!st.syncDeletedCh) st.syncDeletedCh = [];
+  if (!st.syncDeletedExp) st.syncDeletedExp = [];
+  if (!st.syncDeletedStu) st.syncDeletedStu = [];
+  if (!st.syncDeletedStaff) st.syncDeletedStaff = [];
+  if (!st.dirtyClassFees) st.dirtyClassFees = {};
+  if (!st.dirtyAtt) st.dirtyAtt = {};
+  if (!st.dirtyMarks) st.dirtyMarks = {};
+  /* v7.6.0: one-time — push the amounts of challans linked before v7.6.0 to the
+     server (the old push never sent amounts, so the server holds stale totals). */
+  if (!st.syncV76) {
+    (st.challans || []).forEach(function(c){ if (c.srv) c._amtDirty = 1; });
+    st.syncV76 = 1;
+  }
   if (st.nextExp === undefined) st.nextExp = (st.expenses ? st.expenses.length : 0) + 1;
   st.expenses.forEach(function(e) { if (e.id === undefined) e.id = st.nextExp++; });
   var URDU_STUDENTS = {'A-101':['احمد رضا','محمد رضا'],'A-102':['فاطمہ نور','نور محمد'],'A-103':['بلال حسین','حسین احمد'],'A-104':['عائشہ خان','خان محمد'],'A-105':['عثمان علی','علی رضا'],'A-106':['زینب بی بی','محمد اسلم'],'A-107':['حسن محمود','محمود احمد'],'A-108':['مریم صدیقی','صدیقی احمد'],'A-109':['عمر فاروق','فاروق احمد'],'A-110':['حرا ملک','ملک آصف'],'A-111':['دانش اقبال','اقبال حسین'],'A-112':['ثنا طارق','طارق محمود']};
@@ -1611,6 +1623,8 @@ function delStudent(id) {
   if (!confirm('Delete this student?')) return;
   var gone = S.students.filter(function(s){return s.id===id;})[0];
   if (gone && gone.adm) { if (!S.syncDeleted) S.syncDeleted = []; if (S.syncDeleted.indexOf(gone.adm) < 0) S.syncDeleted.push(gone.adm); }
+  /* v7.6.0: record the server id so the deletion syncs (tombstone on the server). */
+  if (S.syncMap && S.syncMap[id]) { if (!S.syncDeletedStu) S.syncDeletedStu = []; if (S.syncDeletedStu.indexOf(S.syncMap[id]) < 0) S.syncDeletedStu.push(S.syncMap[id]); }
   delete S.syncMap[id];
   S.students = S.students.filter(function(s){return s.id!==id;});
   save(); renderStudents(); renderDashboard();
@@ -1691,6 +1705,9 @@ function saveAttendance() {
   var cls = parseInt(document.getElementById('attClass').value, 10);
   var date = document.getElementById('attDate').value;
   S.attendance[date + '|' + cls] = attSel;
+  /* v7.6.0: only changed attendance days are pushed (dirty-key pattern). */
+  if (!S.dirtyAtt) S.dirtyAtt = {};
+  S.dirtyAtt[date + '|' + cls] = 1;
   save(); renderDashboard();
   var m = document.getElementById('attMsg');
   var n = Object.keys(attSel).length;
@@ -1918,7 +1935,7 @@ function ncpMakeItems(c) {
 }
 function ncpNewChallan(no, stuId, head, items, month, total, extra) {
   var genD = todayISO();
-  var ch = {no: no, stu: stuId, head: head, items: items, month: month, amt: total, status: 'unpaid', genDate: genD, dueDate: chAddDaysISO(genD, 5), lastDate: chAddDaysISO(genD, 10)};
+  var ch = {no: no, stu: stuId, head: head, items: items, month: month, amt: total, status: 'unpaid', genDate: genD, dueDate: chAddDaysISO(genD, 5), lastDate: chAddDaysISO(genD, 10), _amtDirty: 1};
   if (extra) for (var k in extra) ch[k] = extra[k];
   return ch;
 }
@@ -2112,12 +2129,17 @@ function dedupeChallans() {
     groups[key].push(c);
   });
   var removed = 0, kept = [];
+  if (!S.syncDeletedCh) S.syncDeletedCh = [];
   Object.keys(groups).forEach(function(key) {
     var list = groups[key];
     if (list.length === 1) { kept.push(list[0]); return; }
     var paid = list.filter(function(c){return c.status==='paid';})[0];
-    kept.push(paid || list[0]);
+    var keepOne = paid || list[0];
+    kept.push(keepOne);
     removed += list.length - 1;
+    /* v7.6.0: removed duplicates that have a server id must be deleted on the
+       server too, otherwise the next pull brings them back. */
+    list.forEach(function(c){ if (c !== keepOne && c.srv && S.syncDeletedCh.indexOf(c.srv) < 0) S.syncDeletedCh.push(c.srv); });
   });
   if (!removed) { alert('Koi duplicate challan nahi mila.'); return; }
   S.challans = kept;
@@ -2444,6 +2466,9 @@ function setMark(id, v) {
   var sub = document.getElementById('mkSubject').value;
   var term = document.getElementById('mkTerm').value;
   S.marksByKey[cls + '|' + sub + '|' + term + '|' + id] = parseInt(v, 10) || 0;
+  /* v7.6.0: only changed marks groups are pushed (dirty-group pattern). */
+  if (!S.dirtyMarks) S.dirtyMarks = {};
+  S.dirtyMarks[cls + '|' + sub + '|' + term] = 1;
   save(); renderMarks();
 }
 
@@ -2474,13 +2499,20 @@ function addStaff() {
   var password = document.getElementById('sfPassword').value.trim() || 'teacher123';
   var msg = document.getElementById('sfMsg');
   if (!name) { msg.textContent = 'Name zaroori hai.'; msg.className = 'msg err'; return; }
-  S.staff.push({name: name, nameUrdu: nameUrdu || teacherUrdu(name), role: role, cls: cls, salary: salary, since: since, contact: contact, passHash: sha256hex(password)});
+  S.staff.push({name: name, nameUrdu: nameUrdu || teacherUrdu(name), role: role, cls: cls, salary: salary, since: since, contact: contact, passHash: sha256hex(password), dirty: 1});
   save(); renderStaff(); renderDashboard(); fillSelects();
   msg.textContent = 'Staff added: ' + name; msg.className = 'msg ok';
   setTimeout(closeStaffModal, 600);
 }
 function delStaff(i) {
   if (!confirm('Remove this staff member?')) return;
+  /* v7.6.0: record the server id so the deletion syncs (tombstone on the server). */
+  var goneStaff = S.staff[i];
+  if (goneStaff && S.syncMapStaff && S.syncMapStaff[goneStaff.name]) {
+    if (!S.syncDeletedStaff) S.syncDeletedStaff = [];
+    if (S.syncDeletedStaff.indexOf(S.syncMapStaff[goneStaff.name]) < 0) S.syncDeletedStaff.push(S.syncMapStaff[goneStaff.name]);
+    delete S.syncMapStaff[goneStaff.name];
+  }
   S.staff.splice(i, 1);
   save(); renderStaff(); renderDashboard(); fillSelects();
 }
@@ -2496,7 +2528,12 @@ function addExpense() {
   msg.textContent = 'Expense saved.'; msg.className = 'msg ok';
   document.getElementById('exAmt').value = ''; document.getElementById('exNote').value = '';
 }
-function delExpense(i) { S.expenses.splice(i, 1); save(); renderExpenses(); renderDashboard(); }
+function delExpense(i) {
+  /* v7.6.0: record the server id so the deletion syncs (tombstone on the server). */
+  var goneExp = S.expenses[i];
+  if (goneExp && goneExp.srv) { if (!S.syncDeletedExp) S.syncDeletedExp = []; if (S.syncDeletedExp.indexOf(goneExp.srv) < 0) S.syncDeletedExp.push(goneExp.srv); }
+  S.expenses.splice(i, 1); save(); renderExpenses(); renderDashboard();
+}
 function renderExpenses() {
   var tot = 0;
   S.expenses.forEach(function(e){ tot += e.amt; });
@@ -2891,9 +2928,10 @@ function profitLossReport(ym) {
 }
 
 function saveClassFees() {
+  if (!S.dirtyClassFees) S.dirtyClassFees = {};
   CLASSES.forEach(function(c) {
     var v = parseInt(document.getElementById('cf-' + c.id).value, 10);
-    if (v > 0) S.classFees[c.id] = v;
+    if (v > 0 && S.classFees[c.id] !== v) { S.classFees[c.id] = v; S.dirtyClassFees[c.id] = 1; }
   });
   save(); renderDashboard();
   document.getElementById('cfMsg').textContent = 'Monthly fees saved.'; document.getElementById('cfMsg').className = 'msg ok';
@@ -3305,6 +3343,9 @@ async function syncLogin(user, pass) {
 }
 var syncCache = {};
 var syncSkipped = [];
+/* v7.6.0: server tombstones (ids the other device deleted), fetched once per sync.
+   syncTomb.<table>[serverId] === true means "deleted on the server — never re-add". */
+var syncTomb = {students: {}, staff: {}, challans: {}, expenses: {}};
 async function syncTry(label, fn) {
   try { await fn(); }
   catch (e) {
@@ -3399,6 +3440,7 @@ async function syncStudents() {
   for (var j = 0; j < S.students.length; j++) {
     var s = S.students[j];
     if (s.demo) continue;
+    if (S.syncDeleted && S.syncDeleted.indexOf(s.adm) >= 0) continue;
     var secId = await syncEnsureSection(s.cls, s.section);
     if (S.syncMap[s.id]) {
       if (!s.dirty) continue;
@@ -3419,6 +3461,7 @@ async function syncStudents() {
   for (var i = 0; i < srv.length; i++) {
     var r = srv[i];
     if (S.syncDeleted && S.syncDeleted.indexOf(r.admission_no) >= 0) continue;
+    if (syncTomb.students && syncTomb.students[r.id]) continue;
     var local = S.students.filter(function(x){ return x.adm === r.admission_no; })[0];
     if (local) {
       if (local.demo || local.dirty) continue;
@@ -3438,20 +3481,31 @@ async function syncStaffPush() {
   var byName = {}; srv.forEach(function(r){ byName[r.name] = r; });
   for (var i = 0; i < S.staff.length; i++) {
     var t = S.staff[i];
+    /* v7.6.0: only new/changed staff are pushed (dirty pattern, like students) —
+       re-asserting unchanged rows would clobber the other device's edits. */
+    if (S.syncMapStaff[t.name] && !t.dirty) continue;
     var payload = {name: t.name, staff_type: t.role === 'Teacher' ? 'teaching' : 'non_teaching',
       designation: t.role || 'Teacher', phone: t.contact || '', salary_monthly: t.salary || 0,
       joining_date: t.since || null};
     if (byName[t.name]) { S.syncMapStaff[t.name] = byName[t.name].id; await syncApi('/api/staff/' + byName[t.name].id, 'PUT', payload); }
     else { var created = await syncApi('/api/staff', 'POST', payload); S.syncMapStaff[t.name] = created.id; }
+    t.dirty = 0;
   }
   save();
 }
 async function syncStaffPull() {
   var srv = await syncApi('/api/staff?status=all');
   srv.forEach(function(r){
+    /* v7.6.0: deleted staff never come back (tombstone + local deleted list). */
+    if (syncTomb.staff && syncTomb.staff[r.id]) return;
+    if (S.syncDeletedStaff && S.syncDeletedStaff.indexOf(r.id) >= 0) return;
     var local = S.staff.filter(function(x){ return x.name === r.name; })[0];
-    if (local) { local.contact = r.phone || local.contact || ''; local.salary = r.salary_monthly || local.salary || 0; if (r.joining_date) local.since = r.joining_date; }
-    else S.staff.push({name: r.name, nameUrdu: r.name, role: r.staff_type === 'teaching' ? 'Teacher' : 'Staff', cls: '', salary: r.salary_monthly || 0, since: r.joining_date || '2023-04-01', contact: r.phone || '', passHash: DEFAULT_TEACHER_HASH});
+    if (local) {
+      if (!S.syncMapStaff[r.name]) S.syncMapStaff[r.name] = r.id;
+      if (local.dirty) return;
+      local.contact = r.phone || local.contact || ''; local.salary = r.salary_monthly || local.salary || 0; if (r.joining_date) local.since = r.joining_date;
+    }
+    else { S.staff.push({name: r.name, nameUrdu: r.name, role: r.staff_type === 'teaching' ? 'Teacher' : 'Staff', cls: '', salary: r.salary_monthly || 0, since: r.joining_date || '2023-04-01', contact: r.phone || '', passHash: DEFAULT_TEACHER_HASH}); S.syncMapStaff[r.name] = r.id; }
   });
   save();
 }
@@ -3460,14 +3514,17 @@ async function syncFeeHeadsPush() {
     var h = S.feeHeads[i];
     await syncHeadId(h.name, h.amount, h.freq, h.cls ? Number(h.cls) : null);
   }
+  /* v7.6.0: class fees are pushed only when changed locally (dirty pattern) —
+     re-asserting unchanged fees would clobber the other device's fee change. */
   for (var j = 1; j <= 11; j++) {
-    if (S.classFees[j]) await syncHeadId('Monthly Tuition Fee', S.classFees[j], 'monthly', j);
+    if (S.classFees[j] && (!S.dirtyClassFees || S.dirtyClassFees[j])) await syncHeadId('Monthly Tuition Fee', S.classFees[j], 'monthly', j);
   }
+  if (S.dirtyClassFees) { Object.keys(S.dirtyClassFees).forEach(function(k){ delete S.dirtyClassFees[k]; }); }
 }
 async function syncFeeHeadsPull() {
   var heads = await syncApi('/api/fees/heads');
   heads.forEach(function(h){
-    if (h.name === 'Monthly Tuition Fee' && h.class_id) { S.classFees[h.class_id] = h.amount; return; }
+    if (h.name === 'Monthly Tuition Fee' && h.class_id) { if (S.dirtyClassFees && S.dirtyClassFees[h.class_id]) return; S.classFees[h.class_id] = h.amount; return; }
     var local = S.feeHeads.filter(function(x){ return x.name === h.name && !x.cls; })[0];
     if (local) { local.amount = h.amount; local.freq = h.frequency; }
     else if (!h.class_id) S.feeHeads.push({name: h.name, ur: '', amount: h.amount, freq: h.frequency, cls: ''});
@@ -3477,8 +3534,12 @@ async function syncFeeHeadsPull() {
 function attStatusToServer(v) { return v === 'A' ? 'absent' : (v === 'L' ? 'leave' : 'present'); }
 function attStatusToLocal(v) { return v === 'absent' ? 'A' : (v === 'leave' ? 'L' : 'P'); }
 async function syncAttendance() {
-  var keys = Object.keys(S.attendance || {});
-  var today = todayISO();
+  /* v7.6.0: push only changed days (dirty keys), then ONE full pull (no local
+     gating — the old pull only fetched dates this device already had, so the
+     other device's attendance never arrived). Server wins for mapped students,
+     except keys that are still dirty (their push failed — retry next sync). */
+  if (!S.dirtyAtt) S.dirtyAtt = {};
+  var keys = Object.keys(S.dirtyAtt);
   for (var k = 0; k < keys.length; k++) {
     var parts = keys[k].split('|');
     var date = parts[0], clsId = Number(parts[1]);
@@ -3489,36 +3550,33 @@ async function syncAttendance() {
       if (sid) records.push({student_id: sid, status: attStatusToServer(day[stuId])});
     });
     if (records.length) await syncApi('/api/attendance/students', 'POST', {date: date, class_id: clsId, records: records});
-    var back = await syncApi('/api/attendance/students?date=' + date + '&class_id=' + clsId);
-    var rev = {}; Object.keys(S.syncMap).forEach(function(lid){ rev[S.syncMap[lid]] = Number(lid); });
-    var merged = {};
-    back.forEach(function(r){ if (rev[r.student_id]) merged[rev[r.student_id]] = attStatusToLocal(r.status); });
-    Object.keys(day).forEach(function(stuId){ if (!S.syncMap[Number(stuId)]) merged[Number(stuId)] = day[stuId]; });
-    S.attendance[keys[k]] = merged;
+    delete S.dirtyAtt[keys[k]];
   }
-  /* today, for classes with no local record yet (APK-marked attendance) */
-  for (var c = 1; c <= 11; c++) {
-    var key = today + '|' + c;
-    if (S.attendance[key]) continue;
-    try {
-      var t2 = await syncApi('/api/attendance/students?date=' + today + '&class_id=' + c);
-      if (t2 && t2.length) {
-        var rev2 = {}; Object.keys(S.syncMap).forEach(function(lid){ rev2[S.syncMap[lid]] = Number(lid); });
-        var m2 = {};
-        t2.forEach(function(r){ if (rev2[r.student_id]) m2[rev2[r.student_id]] = attStatusToLocal(r.status); });
-        if (Object.keys(m2).length) S.attendance[key] = m2;
-      }
-    } catch (e) { /* optional pull; ignore */ }
-  }
+  var all = await syncApi('/api/attendance/all');
+  var rev = {}; Object.keys(S.syncMap).forEach(function(lid){ rev[S.syncMap[lid]] = Number(lid); });
+  (all || []).forEach(function(r){
+    var lid = rev[r.student_id];
+    if (!lid) return;
+    var key = r.date + '|' + r.class_id;
+    if (S.dirtyAtt[key]) return;
+    if (!S.attendance[key]) S.attendance[key] = {};
+    S.attendance[key][lid] = attStatusToLocal(r.status);
+  });
   save();
 }
 async function syncMarks() {
+  /* v7.6.0: push only changed groups (dirty groups), then ONE full pull (no local
+     gating — the old pull only fetched groups this device already had). Server wins
+     for mapped students, except groups that are still dirty. */
+  if (!S.dirtyMarks) S.dirtyMarks = {};
   var groups = {};
-  Object.keys(S.marksByKey || {}).forEach(function(k){
-    var p = k.split('|');
-    var gk = p[0] + '|' + p[1] + '|' + p[2];
-    if (!groups[gk]) groups[gk] = [];
-    groups[gk].push({stu: Number(p[3]), marks: S.marksByKey[k]});
+  Object.keys(S.dirtyMarks).forEach(function(gk){
+    var p = gk.split('|');
+    groups[gk] = [];
+    Object.keys(S.marksByKey || {}).forEach(function(k){
+      var q = k.split('|');
+      if (q[0] === p[0] && q[1] === p[1] && q[2] === p[2]) groups[gk].push({stu: Number(q[3]), marks: S.marksByKey[k]});
+    });
   });
   var gkeys = Object.keys(groups);
   for (var i = 0; i < gkeys.length; i++) {
@@ -3533,13 +3591,23 @@ async function syncMarks() {
       if (sid) records.push({student_id: sid, obtained_marks: Math.min(Number(r.marks) || 0, total)});
     });
     if (records.length) await syncApi('/api/exams/marks', 'POST', {term_id: termId, class_id: clsId, subject_id: subId, total_marks: total, records: records});
-    var back = await syncApi('/api/exams/marks?term_id=' + termId + '&class_id=' + clsId + '&subject_id=' + subId);
-    var rev = {}; Object.keys(S.syncMap).forEach(function(lid){ rev[S.syncMap[lid]] = Number(lid); });
-    back.forEach(function(r){
-      if (rev[r.student_id]) S.marksByKey[clsId + '|' + sub + '|' + term + '|' + rev[r.student_id]] = r.obtained_marks;
-    });
-    if (back.length && back[0].total_marks) S.markTotals[gkeys[i]] = back[0].total_marks;
+    delete S.dirtyMarks[gkeys[i]];
   }
+  var all = await syncApi('/api/exams/marks/all');
+  var rev = {}; Object.keys(S.syncMap).forEach(function(lid){ rev[S.syncMap[lid]] = Number(lid); });
+  var revTerm = {}; Object.keys(syncCache.term || {}).forEach(function(n){ revTerm[syncCache.term[n]] = n; });
+  var revSubj = {}; Object.keys(syncCache.subj || {}).forEach(function(k){ revSubj[syncCache.subj[k]] = k; });
+  (all || []).forEach(function(r){
+    var lid = rev[r.student_id];
+    if (!lid) return;
+    var tName = revTerm[r.term_id], sKey = revSubj[r.subject_id];
+    if (!tName || !sKey) return;
+    var sParts = sKey.split('|');
+    var gk2 = r.class_id + '|' + sParts[1] + '|' + tName;
+    if (S.dirtyMarks[gk2]) return;
+    S.marksByKey[r.class_id + '|' + sParts[1] + '|' + tName + '|' + lid] = r.obtained_marks;
+    if (r.total_marks) S.markTotals[gk2] = r.total_marks;
+  });
   save();
 }
 async function syncChallansPush() {
@@ -3553,6 +3621,14 @@ async function syncChallansPush() {
     (ch.items || [{name: ch.head, amt: ch.amt}]).forEach(function(it){
       var h = S.feeHeads.filter(function(x){ return x.name === it.name; })[0];
       var c2 = !h && S.charges.filter(function(x){ return x.name === it.name; })[0];
+      /* v7.6.0: a server-pulled challan carries items [{name:'Fee', amt}] — 'Fee'
+         matches no fee head, so the group was skipped and the challan could never
+         be pushed (no generate, no amount PUT, no /collect). Only for that
+         placeholder name, fall back to the challan's own head name. */
+      if (!h && !c2 && it.name === 'Fee' && ch.head) {
+        h = S.feeHeads.filter(function(x){ return x.name === ch.head; })[0];
+        if (!h) c2 = S.charges.filter(function(x){ return x.name === ch.head; })[0];
+      }
       if (h || c2) groups[gk].heads.push({name: h ? h.name : c2.name, amount: it.amt, freq: h ? h.freq : 'onetime', cls: (h && h.cls) || (c2 && c2.cls) || ''});
     });
   });
@@ -3574,6 +3650,14 @@ async function syncChallansPush() {
       var srv = byStu[S.syncMap[ch.stu]];
       if (!srv) continue;
       ch.srv = srv.id; ch.no = srv.challan_no;
+      /* v7.6.0: push a changed amount to the server (the old push was create-only
+         for amounts, so the server kept stale totals and the pull overwrote the
+         fresh local amount). Only dirty challans are PUT — pulled rows are never
+         re-asserted, so two devices cannot ping-pong the amount. */
+      if (ch._amtDirty && ch.amt !== srv.total_amount) {
+        try { await syncApi('/api/fees/challans/' + srv.id, 'PUT', {total_amount: ch.amt}); ch._amtDirty = 0; }
+        catch (e) { /* keep the flag — retry on the next sync */ }
+      } else if (ch._amtDirty) { ch._amtDirty = 0; }
       if (ch.status === 'paid' && srv.status !== 'paid') {
         try { await syncApi('/api/fees/challans/' + srv.id + '/collect', 'POST', {amount: ch.amt, discount: 0, payment_method: 'cash'}); } catch (e) { /* already collected on server */ }
       }
@@ -3594,12 +3678,21 @@ async function syncChallansPull() {
     list.forEach(function(r){
       /* v7.5.11: deleted challan wapas na aaye — server ke paas DELETE endpoint nahi hai */
       if (S.syncDeletedCh && S.syncDeletedCh.indexOf(r.id) >= 0) return;
+      /* v7.6.0: server tombstone (deleted on the other device) — never re-add. */
+      if (syncTomb.challans && syncTomb.challans[r.id]) return;
       var local = S.challans.filter(function(x){ return x.srv === r.id; })[0];
       if (!local) {
         var rev = {}; Object.keys(S.syncMap).forEach(function(lid){ rev[S.syncMap[lid]] = Number(lid); });
         local = S.challans.filter(function(x){ return rev[r.student_id] && x.stu === rev[r.student_id] && x.month === mkeys[i]; })[0];
       }
-      if (local) { local.no = r.challan_no; local.amt = r.total_amount; local.status = r.status; local.srv = r.id; }
+      if (local) {
+        local.no = r.challan_no; local.srv = r.id;
+        /* v7.6.0: a dirty amount is never overwritten by the pull (its PUT is still
+           pending); a local 'paid' is never overwritten by a server 'unpaid'
+           (its /collect is still pending). Server still wins for the rest. */
+        if (!local._amtDirty) local.amt = r.total_amount;
+        if (!(local.status === 'paid' && r.status !== 'paid')) local.status = r.status;
+      }
       else {
         var rev2 = {}; Object.keys(S.syncMap).forEach(function(lid){ rev2[S.syncMap[lid]] = Number(lid); });
         var lid2 = rev2[r.student_id];
@@ -3624,15 +3717,71 @@ async function syncExpensesPush() {
   save();
 }
 async function syncExpensesPull() {
-  var months = {};
-  S.expenses.forEach(function(e){ var p = (e.date || '').split('-'); if (p.length === 3) months[p[0] + '-' + p[1]] = true; });
-  var mkeys = Object.keys(months);
-  for (var i = 0; i < mkeys.length; i++) {
-    var p2 = mkeys[i].split('-');
-    var list = await syncApi('/api/expenses?month=' + Number(p2[1]) + '&year=' + Number(p2[0]));
+  /* v7.6.0: fetch all 12 months of the year (same pattern as the challan pull) —
+     the old pull only fetched months this device already had, so a fresh phone
+     never got the PC's expenses. Deleted rows are skipped (tombstone + local list). */
+  for (var m = 1; m <= 12; m++) {
+    var list = await syncApi('/api/expenses?month=' + m + '&year=' + SYNC_YEAR);
     list.forEach(function(r){
+      if (syncTomb.expenses && syncTomb.expenses[r.id]) return;
+      if (S.syncDeletedExp && S.syncDeletedExp.indexOf(r.id) >= 0) return;
       if (S.expenses.filter(function(x){ return x.srv === r.id; })[0]) return;
-      S.expenses.push({id: S.nextExp++, date: r.date || (mkeys[i] + '-01'), cat: r.category || 'Miscellaneous', note: r.description || '', amt: r.amount, srv: r.id});
+      S.expenses.push({id: S.nextExp++, date: r.date || (SYNC_YEAR + '-' + ('0' + m).slice(-2) + '-01'), cat: r.category || 'Miscellaneous', note: r.description || '', amt: r.amount, srv: r.id});
+    });
+  }
+  save();
+}
+/* v7.6.0 — deletion sync (tombstones). The client records the server id of every
+   row it deletes (syncDeletedCh / syncDeletedExp / syncDeletedStu / syncDeletedStaff).
+   syncPushDeletions sends them to the server in ONE batch call; the server removes
+   the rows and records tombstones. syncFetchDeletions then fetches the tombstones
+   and removes matching local rows, so a deletion on one device reaches the other.
+   Deletions are pushed BEFORE the table pulls, and tombstones are applied BEFORE
+   the table pulls too, so a deleted row can never be re-added. */
+async function syncPushDeletions() {
+  var body = {challans: [], expenses: [], students: [], staff: []};
+  if (S.syncDeletedCh) body.challans = S.syncDeletedCh.slice();
+  if (S.syncDeletedExp) body.expenses = S.syncDeletedExp.slice();
+  if (S.syncDeletedStu) body.students = S.syncDeletedStu.slice();
+  if (S.syncDeletedStaff) body.staff = S.syncDeletedStaff.slice();
+  if (!body.challans.length && !body.expenses.length && !body.students.length && !body.staff.length) return;
+  var res = await syncApi('/api/sync/deletions', 'POST', body);
+  var done = (res && res.deleted) || {};
+  [['challans', 'syncDeletedCh'], ['expenses', 'syncDeletedExp'], ['students', 'syncDeletedStu'], ['staff', 'syncDeletedStaff']].forEach(function(pair){
+    var gone = done[pair[0]] || [];
+    if (S[pair[1]]) S[pair[1]] = S[pair[1]].filter(function(id){ return gone.indexOf(id) < 0; });
+  });
+  save();
+}
+async function syncFetchDeletions() {
+  var d = await syncApi('/api/deleted');
+  syncTomb = {students: {}, staff: {}, challans: {}, expenses: {}};
+  ['students', 'staff', 'challans', 'expenses'].forEach(function(t){
+    (d[t] || []).forEach(function(id){ syncTomb[t][id] = true; });
+  });
+  /* apply tombstones to local state (a delete beats a concurrent edit) */
+  var chIds = Object.keys(syncTomb.challans);
+  if (chIds.length) {
+    S.challans = S.challans.filter(function(c){ return !(c.srv && syncTomb.challans[c.srv]); });
+    if (S.syncMapCh) Object.keys(S.syncMapCh).forEach(function(k){ if (syncTomb.challans[S.syncMapCh[k]]) delete S.syncMapCh[k]; });
+  }
+  var exIds = Object.keys(syncTomb.expenses);
+  if (exIds.length) S.expenses = S.expenses.filter(function(e){ return !(e.srv && syncTomb.expenses[e.srv]); });
+  var stIds = Object.keys(syncTomb.students);
+  if (stIds.length) {
+    if (!S.syncDeleted) S.syncDeleted = [];
+    S.students = S.students.filter(function(s){
+      var srv = S.syncMap[s.id];
+      if (srv && syncTomb.students[srv]) { if (s.adm && S.syncDeleted.indexOf(s.adm) < 0) S.syncDeleted.push(s.adm); delete S.syncMap[s.id]; return false; }
+      return true;
+    });
+  }
+  var sfIds = Object.keys(syncTomb.staff);
+  if (sfIds.length) {
+    S.staff = S.staff.filter(function(t){
+      var srv = S.syncMapStaff[t.name];
+      if (srv && syncTomb.staff[srv]) { delete S.syncMapStaff[t.name]; return false; }
+      return true;
     });
   }
   save();
@@ -3664,6 +3813,11 @@ async function syncNow(silent) {
   syncSetStatus('↻ Syncing…');
   try {
     await syncResolve();
+    /* v7.6.0: deletion sync — send this device's deletions to the server first,
+       then fetch + apply the server tombstones, so a deleted row can never be
+       re-added by the table pulls below. */
+    await syncTry('deletions', syncPushDeletions);
+    await syncTry('tombstones', syncFetchDeletions);
     await syncTry('students', syncStudents);
     await syncTry('staff', async function(){ await syncStaffPush(); await syncStaffPull(); });
     await syncTry('fee heads', async function(){ await syncFeeHeadsPush(); await syncFeeHeadsPull(); });
