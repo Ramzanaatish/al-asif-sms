@@ -3706,7 +3706,11 @@ async function syncChallansPull() {
   save();
 }
 async function syncExpensesPush() {
-  if (!Object.keys(syncCache.cat || {}).length) return;
+  /* v7.6.1 fix: the old guard returned early when the server had no expense
+     categories yet, so syncCatId was never called, no category was ever created,
+     and NO expense could ever be pushed (silent deadlock — sync still said OK).
+     Now syncCatId creates a missing category on demand; teachers still get a
+     clean 'forbidden' skip via syncTry. */
   for (var i = 0; i < S.expenses.length; i++) {
     var e = S.expenses[i];
     if (e.srv) continue;
