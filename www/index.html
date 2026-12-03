@@ -1132,7 +1132,7 @@ function seedState() {
     showPrincipalSign: true,
     nextCh: 1001, nextStu: 218, nextExp: 5, /* v7.5.5 §26: 217 real students, no demo challans */
     sync: {url:'http://127.0.0.1:8000', user:'', token:'', lastSync:'', connected:false, auto:true, demoAsked:false},
-    syncMap: {}, syncMapCh: {}, syncMapExp: {}, syncMapStaff: {}, syncDeleted: [], syncDeletedCh: [], syncDeletedExp: [], syncDeletedStu: [], syncDeletedStaff: [], dirtyClassFees: {}, dirtyAtt: {}, dirtyMarks: {}, syncV76: 0, customSubjects: [], deviceId: '', license: null
+    syncMap: {}, syncMapCh: {}, syncMapExp: {}, syncMapStaff: {}, syncDeleted: [], syncDeletedCh: [], syncDeletedExp: [], syncDeletedStu: [], syncDeletedStaff: [], dirtyClassFees: {}, dirtyAtt: {}, dirtyMarks: {}, syncV76: 0, syncV762: 0, customSubjects: [], deviceId: '', license: null
   };
 }
 var SUBJECTS_JUNIOR = ['English','Urdu','Maths','Islamiat','General Knowledge','Drawing'];
@@ -1295,6 +1295,18 @@ function migrate(st) {
   if (!st.syncV76) {
     (st.challans || []).forEach(function(c){ if (c.srv) c._amtDirty = 1; });
     st.syncV76 = 1;
+  }
+  /* v7.6.2: one-time — partial payments: give every challan a paidAmt (a paid
+     challan keeps its full amount) and an arrearsCarried flag; paid challans
+     get _paidDirty so the server learns their paid_amount on the next sync. */
+  if (!st.syncV762) {
+    (st.challans || []).forEach(function(c){
+      if (c.paidAmt === undefined) c.paidAmt = (c.status === 'paid' ? (c.amt || 0) : 0);
+      if (c.arrearsCarried === undefined) c.arrearsCarried = 0;
+      if (c.status === 'paid' && c.srv) c._paidDirty = 1;
+      c.status = chStatusOf(c);
+    });
+    st.syncV762 = 1;
   }
   if (st.nextExp === undefined) st.nextExp = (st.expenses ? st.expenses.length : 0) + 1;
   st.expenses.forEach(function(e) { if (e.id === undefined) e.id = st.nextExp++; });
@@ -1487,8 +1499,9 @@ function renderDashboard() {
   var lc = document.getElementById('leaveCard');
   if (leave) { lc.style.display = 'block'; document.getElementById('leaveList').textContent = leaveNames.join(', '); }
   else lc.style.display = 'none';
+  /* v7.6.2: Fee Collected = sum of paidAmt over ALL challans (partials included). */
   var collected = 0;
-  S.challans.forEach(function(c) { if (c.status === 'paid') collected += c.amt; });
+  S.challans.forEach(function(c) { collected += chPaidAmt(c); });
   document.getElementById('stFee').textContent = rs(collected);
   var exp = 0;
   S.expenses.forEach(function(e) { exp += e.amt; });
@@ -1915,14 +1928,33 @@ function ncpUpdateSummary() {
   if (c.tuition > 0) html += '<div class="row"><span>Monthly Fee ' + rs(c.fee) + ' × ' + c.months + (c.months > 1 ? ' months' : ' month') + ' (' + esc(ncpMonthLabel()) + ')</span><span>' + rs(c.tuition) + '</span></div>';
   c.dues.forEach(function(d){ html += '<div class="row"><span>' + esc(d.name) + '</span><span>' + rs(d.amount) + '</span></div>'; });
   if (!html) html = '<div class="row"><span>Abhi kuch add nahi hua — monthly fee likhein ya due add karein.</span><span>' + rs(0) + '</span></div>';
+  /* v7.6.2: arrears carry-forward — show the arrears being added (single: this
+     student's amount; class: class total). New-admission challans carry none. */
+  var arrSum = 0;
+  try {
+    var _m = ncpSelectedMonth();
+    var _items = ncpMakeItems(c);
+    var _head = _items.length ? _items[0].name : '';
+    if (_head && ncpMode === 'single') {
+      var _stuEl = document.getElementById('chStudent');
+      var _stu = _stuEl ? parseInt(_stuEl.value, 10) : 0;
+      if (_stu) arrSum = arrearsToCarry(_stu, _m).sum;
+    } else if (_head && ncpMode === 'class') {
+      var _cls = ncpCurrentClass();
+      S.students.forEach(function(s){
+        if (s.status === 'active' && s.cls === _cls) arrSum += arrearsToCarry(s.id, _m).sum;
+      });
+    }
+  } catch (e) { arrSum = 0; }
+  if (arrSum > 0) html += '<div class="row"><span>Arrears (pichle months ka baqaya)</span><span>' + rs(arrSum) + '</span></div>';
   if (ncpMode === 'class') {
     html += '<div class="row total"><span>Per Student Total</span><span>' + rs(c.perStudent) + '</span></div>';
-    html += '<div class="row grand"><span>' + c.count + ' students × ' + rs(c.perStudent) + ' — ' + c.count + ' challans</span><span>' + rs(c.grand) + '</span></div>';
+    html += '<div class="row grand"><span>' + c.count + ' students × ' + rs(c.perStudent) + ' — ' + c.count + ' challans' + (arrSum > 0 ? ' (arrears ' + rs(arrSum) + ' shamil)' : '') + '</span><span>' + rs(c.grand + arrSum) + '</span></div>';
     ncp$('ncpGenerateBtn').textContent = 'Generate ' + c.count + ' Challans';
     var ci = ncp$('ncpClassInfo');
     if (ci) ci.textContent = 'Is class mein ' + c.count + ' students hain — har student ka alag challan banega.';
   } else {
-    html += '<div class="row total"><span>Total</span><span>' + rs(c.perStudent) + '</span></div>';
+    html += '<div class="row total"><span>Total</span><span>' + rs(c.perStudent + arrSum) + '</span></div>';
     ncp$('ncpGenerateBtn').textContent = 'Generate Challan';
   }
   ncp$('ncpSummary').innerHTML = html;
@@ -1935,7 +1967,7 @@ function ncpMakeItems(c) {
 }
 function ncpNewChallan(no, stuId, head, items, month, total, extra) {
   var genD = todayISO();
-  var ch = {no: no, stu: stuId, head: head, items: items, month: month, amt: total, status: 'unpaid', genDate: genD, dueDate: chAddDaysISO(genD, 5), lastDate: chAddDaysISO(genD, 10), _amtDirty: 1};
+  var ch = {no: no, stu: stuId, head: head, items: items, month: month, amt: total, status: 'unpaid', paidAmt: 0, arrearsCarried: 0, _paidDirty: 0, genDate: genD, dueDate: chAddDaysISO(genD, 5), lastDate: chAddDaysISO(genD, 10), _amtDirty: 1};
   if (extra) for (var k in extra) ch[k] = extra[k];
   return ch;
 }
@@ -1943,6 +1975,7 @@ function ncpSlipRows(c) {
   var rows = '';
   if (c.tuition > 0) rows += '<div class="srow"><span>Monthly Tuition Fee × ' + c.months + '</span><span>' + rs(c.tuition) + '</span></div>';
   c.dues.forEach(function(d){ rows += '<div class="srow"><span>' + esc(d.name) + '</span><span>' + rs(d.amount) + '</span></div>'; });
+  if (c.arrears > 0) rows += '<div class="srow"><span>Arrears (pichle baqaya)</span><span>' + rs(c.arrears) + '</span></div>';
   return rows;
 }
 function ncpSlip(chNo, studentName, clsNameTxt, c, title) {
@@ -1951,7 +1984,7 @@ function ncpSlip(chNo, studentName, clsNameTxt, c, title) {
     + '<div class="meta"><span><strong>Challan No:</strong> ' + esc(chNo) + '</span><span><strong>Month:</strong> ' + esc(ncpMonthLabel()) + '</span></div>'
     + '<div class="meta"><span><strong>Student:</strong> ' + esc(studentName) + '</span><span><strong>Class:</strong> ' + esc(clsNameTxt) + '</span></div>'
     + ncpSlipRows(c)
-    + '<div class="stot"><span>Total Payable</span><span>' + rs(c.perStudent) + '</span></div></div>';
+    + '<div class="stot"><span>Total Payable</span><span>' + rs(c.perStudent + (c.arrears || 0)) + '</span></div></div>';
 }
 function ncpGenerate() {
   var c = ncpCompute();
@@ -1974,33 +2007,55 @@ function ncpGenerate() {
     if (!list.length) { ncp$('ncpGenErr').textContent = 'Is class mein koi active student nahi hai.'; ncp$('ncpGenErr').classList.add('show'); lastBatch = []; return; }
     var batchNo = ncpChNo();
     var made = 0, skipped = 0, madeList = [];
+    var totalArr = 0, grandTotal = 0;
     list.forEach(function(s, k) {
       if (challanExists(s.id, head, month)) { skipped++; return; }
-      var ch = ncpNewChallan(batchNo + '-' + ncpPad2(k + 1), s.id, head, items.map(function(it){ return {name: it.name, amt: it.amt}; }), month, c.perStudent, {batch: batchNo, cls: clsId});
-      S.challans.push(ch); lastBatch.push(ch.no); made++; madeList.push({name: s.name, no: ch.no});
+      /* v7.6.2: arrears carry-forward — this student's earlier unpaid balances
+         are added as an Arrears item; the source challans are flagged so the
+         same balance is never carried twice. */
+      var carry = arrearsToCarry(s.id, month);
+      var items2 = items.map(function(it){ return {name: it.name, amt: it.amt}; });
+      var total2 = c.perStudent;
+      if (carry.sum > 0) {
+        items2.push({name: 'Arrears', amt: carry.sum});
+        total2 += carry.sum; totalArr += carry.sum;
+        carry.src.forEach(function(sc){ sc.arrearsCarried = 1; sc._paidDirty = 1; });
+      }
+      grandTotal += total2;
+      var ch = ncpNewChallan(batchNo + '-' + ncpPad2(k + 1), s.id, head, items2, month, total2, {batch: batchNo, cls: clsId});
+      S.challans.push(ch); lastBatch.push(ch.no); made++; madeList.push({name: s.name, no: ch.no, total: total2});
     });
     if (!made) { ncp$('ncpGenErr').textContent = 'Is class ke sab students ke challan is month ke liye pehle se ban chuke hain.'; ncp$('ncpGenErr').classList.add('show'); lastBatch = []; return; }
     var sRows = madeList.map(function(it, k){
-      return '<div class="srow"><span>' + (k + 1) + '. ' + esc(it.name) + ' <span style="color:#555;font-size:12px;">(' + esc(it.no) + ')</span></span><span>' + rs(c.perStudent) + '</span></div>';
+      return '<div class="srow"><span>' + (k + 1) + '. ' + esc(it.name) + ' <span style="color:#555;font-size:12px;">(' + esc(it.no) + ')</span></span><span>' + rs(it.total) + '</span></div>';
     }).join('');
     ncp$('ncpSuccessTitle').textContent = made + ' Challans Generate Ho Gaye';
-    ncp$('ncpSuccessSub').textContent = clsName(clsId) + ' ke har student ka challan alag bana hai. Recent Challans mein group ki detail khol kar har student ki fee alag alag Paid mark karein. Per student total ' + rs(c.perStudent) + ' — grand total ' + rs(c.perStudent * made) + '.' + (skipped ? ' (' + skipped + ' pehle se thay, skip kiye)' : '');
+    ncp$('ncpSuccessSub').textContent = clsName(clsId) + ' ke har student ka challan alag bana hai. Recent Challans mein group ki detail khol kar har student ki fee alag alag Paid mark karein. Per student total ' + rs(c.perStudent) + ' — grand total ' + rs(grandTotal) + '.' + (totalArr > 0 ? ' (is mein arrears ' + rs(totalArr) + ' shamil hain)' : '') + (skipped ? ' (' + skipped + ' pehle se thay, skip kiye)' : '');
     ncp$('ncpSlipHolder').innerHTML = '<div class="ncp-slip">'
       + '<div class="sh"><b>AL-ASIF PUBLIC MIDDLE SCHOOL</b><br><span>Basti Shaikhan, Zafarabad® · Session ' + sessionLabel() + '</span><div class="st">FEE CHALLANS — CLASS WISE</div></div>'
       + '<div class="meta"><span><strong>Batch:</strong> ' + esc(batchNo) + '</span><span><strong>Month:</strong> ' + esc(month) + '</span></div>'
       + '<div class="meta"><span><strong>Class:</strong> ' + esc(clsName(clsId)) + '</span><span><strong>Students:</strong> ' + made + '</span></div>'
       + sRows
-      + '<div class="stot"><span>Grand Total</span><span>' + rs(c.perStudent * made) + '</span></div></div>';
+      + '<div class="stot"><span>Grand Total</span><span>' + rs(grandTotal) + '</span></div></div>';
   } else if (ncpMode === 'single') {
     var stu = parseInt(ncp$('chStudent').value, 10);
     var s = S.students.filter(function(x){ return x.id === stu; })[0];
     if (!s) { ncp$('ncpGenErr').textContent = 'Pehle student select karein.'; ncp$('ncpGenErr').classList.add('show'); return; }
     if (challanExists(s.id, head, month)) { ncp$('ncpGenErr').textContent = 'Is student ka is month ka challan pehle se bana hua hai.'; ncp$('ncpGenErr').classList.add('show'); return; }
     var chNo = ncpChNo();
-    var ch = ncpNewChallan(chNo, s.id, head, items, month, c.perStudent, null);
+    var carry1 = arrearsToCarry(s.id, month);
+    var items1 = items.map(function(it){ return {name: it.name, amt: it.amt}; });
+    var total1 = c.perStudent;
+    if (carry1.sum > 0) {
+      items1.push({name: 'Arrears', amt: carry1.sum});
+      total1 += carry1.sum;
+      carry1.src.forEach(function(sc){ sc.arrearsCarried = 1; sc._paidDirty = 1; });
+      c.arrears = carry1.sum;
+    }
+    var ch = ncpNewChallan(chNo, s.id, head, items1, month, total1, null);
     S.challans.push(ch); lastBatch = [chNo];
     ncp$('ncpSuccessTitle').textContent = 'Challan Generate Ho Gaya';
-    ncp$('ncpSuccessSub').textContent = s.name + ' ka challan tayyar hai.';
+    ncp$('ncpSuccessSub').textContent = s.name + ' ka challan tayyar hai.' + (carry1.sum > 0 ? ' (arrears ' + rs(carry1.sum) + ' shamil hain)' : '');
     ncp$('ncpSlipHolder').innerHTML = ncpSlip(chNo, s.name + ' (' + s.adm + ')', clsName(s.cls), c);
   } else {
     var nm = ncp$('ncpAdmName').value.trim();
@@ -2044,17 +2099,19 @@ function ncpStuCls(c) {
   return s ? s.cls : 0;
 }
 function ncpGroupStatus(members) {
-  var paid = members.filter(function(x){ return x.status === 'paid'; }).length;
+  var paid = members.filter(function(x){ return chStatusOf(x) === 'paid'; }).length;
   if (paid === members.length) return 'paid';
-  if (paid > 0) return 'partial';
+  var anyPaid = members.filter(function(x){ return chPaidAmt(x) > 0; }).length;
+  if (anyPaid > 0) return 'partial';
   return 'unpaid';
 }
 function ncpChallanRowHtml(c) {
   var headTxt = c.head + ((c.items && c.items.length > 1) ? ' (+' + (c.items.length - 1) + ' more)' : '');
   var fth = ncpStuFather(c);
-  return '<tr><td>' + c.no + '</td><td><b>' + esc(ncpStuName(c)) + '</b>' + (fth ? '<br><small style="color:#555;">Father: ' + esc(fth) + '</small>' : '') + '</td><td>' + headTxt + '</td><td>' + c.month + '</td><td>' + rs(c.amt) + '</td>'
-    + '<td><span class="pill ' + (c.status === 'paid' ? 'paid' : 'unpaid') + '">' + c.status + '</span></td>'
-    + '<td>' + (c.status === 'unpaid' ? '<button class="btn btn-sm btn-navy" onclick="markPaid(\'' + c.no + '\')">Mark paid</button> ' : '')
+  var bal = chBalance(c);
+  return '<tr><td>' + c.no + '</td><td><b>' + esc(ncpStuName(c)) + '</b>' + (fth ? '<br><small style="color:#555;">Father: ' + esc(fth) + '</small>' : '') + '</td><td>' + headTxt + '</td><td>' + c.month + '</td><td>' + chAmtTxt(c) + '</td>'
+    + '<td><span class="pill ' + chStatusOf(c) + '">' + chStatusLabel(c) + '</span></td>'
+    + '<td>' + (bal > 0 ? '<button class="btn btn-sm btn-navy" onclick="markPaid(\'' + c.no + '\')">Mark paid</button> <button class="btn btn-sm" onclick="markPartial(\'' + c.no + '\')">Juzvi adaigi</button> ' : '')
     + '<button class="btn btn-sm" onclick="downloadOneChallanPdf(\'' + c.no + '\')">⬇ Download</button> '
     + '<button class="btn btn-sm" onclick="printOneChallan(\'' + c.no + '\')">🖨 Print</button></td></tr>';
 }
@@ -2083,10 +2140,11 @@ function ncpChallanRowsHtml(list) {
       html += '<tr class="ncp-bulkdetail" data-batch="' + esc(c.batch) + '"' + (open ? '' : ' style="display:none;"') + '><td colspan="7"><div class="ncp-student">'
         + members.map(function(m){
             var fth = ncpStuFather(m);
+            var mBal = chBalance(m);
             return '<div class="ncp-srow"><span class="nm">' + esc(ncpStuName(m)) + '<small>Challan No: ' + esc(m.no) + '</small>' + (fth ? '<small>Father: ' + esc(fth) + '</small>' : '') + '</span>'
-              + '<span class="am">' + rs(m.amt) + '</span>'
-              + '<span class="pill ' + (m.status === 'paid' ? 'paid' : 'unpaid') + '">' + m.status + '</span>'
-              + (m.status === 'unpaid' ? '<button class="btn btn-sm btn-navy" onclick="markPaid(\'' + m.no + '\')">Mark Paid</button>' : '')
+              + '<span class="am">' + chAmtTxt(m) + '</span>'
+              + '<span class="pill ' + chStatusOf(m) + '">' + chStatusLabel(m) + '</span>'
+              + (mBal > 0 ? '<button class="btn btn-sm btn-navy" onclick="markPaid(\'' + m.no + '\')">Mark Paid</button> <button class="btn btn-sm" onclick="markPartial(\'' + m.no + '\')">Juzvi adaigi</button>' : '')
               + '<button class="btn btn-sm" onclick="downloadOneChallanPdf(\'' + m.no + '\')">⬇ Download</button> '
               + '<button class="btn btn-sm" onclick="printOneChallan(\'' + m.no + '\')">🖨 Print</button></div>';
           }).join('')
@@ -2133,8 +2191,8 @@ function dedupeChallans() {
   Object.keys(groups).forEach(function(key) {
     var list = groups[key];
     if (list.length === 1) { kept.push(list[0]); return; }
-    var paid = list.filter(function(c){return c.status==='paid';})[0];
-    var keepOne = paid || list[0];
+    var paid = list.filter(function(c){return chStatusOf(c)==='paid';})[0];
+    var keepOne = paid || list.slice().sort(function(a, b){ return chPaidAmt(b) - chPaidAmt(a); })[0];
     kept.push(keepOne);
     removed += list.length - 1;
     /* v7.6.0: removed duplicates that have a server id must be deleted on the
@@ -2147,12 +2205,55 @@ function dedupeChallans() {
   alert(removed + ' duplicate challan(s) remove kar diye gaye.');
 }
 /* v7.5.8: generateCharge / addFeeHead / delFeeHeadAt khatam — challan popup + dues rows cover them; feeHeads data + Settings list untouched. */
+/* v7.6.2: partial payments — paidAmt + derived status. A challan without a
+   paidAmt (old data / backup import) falls back to its stored status, so a
+   legacy 'paid' challan still counts as fully paid. */
+function chPaidAmt(c) {
+  if (c.paidAmt !== undefined) return c.paidAmt || 0;
+  return c.status === 'paid' ? (c.amt || 0) : 0;
+}
+function chBalance(c) { return Math.max(0, (c.amt || 0) - chPaidAmt(c)); }
+function chStatusOf(c) {
+  var p = chPaidAmt(c);
+  if (p <= 0) return 'unpaid';
+  if (p >= (c.amt || 0)) return 'paid';
+  return 'partial';
+}
+function chStatusLabel(c) {
+  var s = chStatusOf(c);
+  return s === 'paid' ? 'Paid' : (s === 'partial' ? 'Juzvi ada' : 'Unpaid');
+}
+function chAmtTxt(c) {
+  return 'Total ' + rs(c.amt) + '<br><small>Paid ' + rs(chPaidAmt(c)) + ' · Baqaya ' + rs(chBalance(c)) + '</small>';
+}
+/* v7.6.2: arrears = remaining balance on challans not yet carried forward.
+   (Old: full amt of unpaid challans. Partial payments + carried balances
+   must not double-count.) */
 function arrearsFor(stuId, excludeNos) {
   var sum = 0;
   S.challans.forEach(function(c) {
-    if (c.stu === stuId && c.status === 'unpaid' && excludeNos.indexOf(c.no) < 0) sum += c.amt;
+    if (c.stu === stuId && !c.arrearsCarried && excludeNos.indexOf(c.no) < 0) sum += chBalance(c);
   });
   return sum;
+}
+/* v7.6.2: arrears to carry into a new challan for month M — remaining balances
+   of this student's EARLIER months only, not yet carried, not fully paid.
+   Months compare in SESSION order (April-start): April=0 ... December=8,
+   January=9 ... March=11 — so Dec 2026 IS before Jan 2027 and is carried
+   into it; a plain calendar index would wrongly treat January (0) as before
+   December (11) and carry nothing across the year. */
+function monthSessionIdx(m) { var i = MONTHS.indexOf(m); return i < 0 ? -1 : (i + 9) % 12; }
+function arrearsToCarry(stuId, month) {
+  var mIdx = monthSessionIdx(month);
+  var sum = 0, src = [];
+  S.challans.forEach(function(c) {
+    if (c.stu !== stuId || c.arrearsCarried) return;
+    var ci = monthSessionIdx(c.month);
+    if (ci < 0 || ci >= mIdx) return;
+    var b = chBalance(c);
+    if (b > 0) { sum += b; src.push(c); }
+  });
+  return {sum: sum, src: src};
 }
 function batchChallans() {
   return S.challans.filter(function(c){ return lastBatch.indexOf(c.no) >= 0; });
@@ -2208,6 +2309,7 @@ function challanCard(c) {
     + '<tr><td>ب فارم:</td><td>' + esc(s.bform||'-') + '</td><td>رابطہ:</td><td>' + esc(s.contact||'-') + '</td></tr></table>'
     + '<table>' + itemRows + '</table>'
     + '<table><tr><td>بقایا جات:</td><td>' + rs(arr) + '</td><td dir="ltr">Last Date:</td><td dir="ltr">' + dts.last + '</td></tr>'
+    + (chPaidAmt(c) > 0 ? '<tr><td>ادا شدہ:</td><td>' + rs(chPaidAmt(c)) + '</td><td>بقایا:</td><td>' + rs(chBalance(c)) + '</td></tr>' : '')
     + '<tr><td dir="ltr">Due Date:</td><td colspan="3" dir="ltr">' + dts.due + '</td></tr></table>'
     + '<div class="ch-total">کل واجب الادا: ' + rs(c.amt + arr) + '</div></div>';
 }
@@ -2227,7 +2329,24 @@ function printChallans() {
 }
 function markPaid(no) {
   var c = S.challans.filter(function(x){return x.no===no;})[0];
-  if (c) { c.status = 'paid'; save(); renderFees(); renderDashboard(); }
+  if (c) { c.paidAmt = c.amt; c.status = 'paid'; c._paidDirty = 1; save(); renderFees(); renderDashboard(); }
+}
+/* v7.6.2: partial payment — record part of the fee; status re-derived
+   (Juzvi ada until the balance reaches zero). Multiple partials accumulate. */
+function markPartial(no) {
+  var c = S.challans.filter(function(x){return x.no===no;})[0];
+  if (!c) return;
+  var bal = chBalance(c);
+  if (bal <= 0) { alert('Ye challan poora paid hai.'); return; }
+  var raw = prompt('Juzvi adaigi — kitni raqam jama hui? (Baqaya ' + rs(bal) + ')', String(bal));
+  if (raw === null) return;
+  var amt = Math.floor(Number(raw));
+  if (!amt || amt < 1 || amt > bal) { alert('Ghalat raqam. 1 se ' + rs(bal) + ' tak likhein.'); return; }
+  c.paidAmt = chPaidAmt(c) + amt;
+  if (c.paidAmt > c.amt) c.paidAmt = c.amt;
+  c.status = chStatusOf(c);
+  c._paidDirty = 1;
+  save(); renderFees(); renderDashboard();
 }
 /* v7.5.11: bulk delete of extra/test challans — ONLY the unpaid ones in the
    currently shown (filtered) list. Paid challans are real fee records and
@@ -2237,7 +2356,7 @@ function markPaid(no) {
 function deleteFilteredUnpaidChallans() {
   if (!S.syncDeletedCh) S.syncDeletedCh = [];
   var shown = S.challans.filter(challanMatchesFilter);
-  var targets = shown.filter(function(c){ return c.status === 'unpaid' && c.stu !== 0; });
+  var targets = shown.filter(function(c){ return chStatusOf(c) === 'unpaid' && c.stu !== 0; });
   if (!targets.length) { alert('Is filter mein koi unpaid challan nahi hai.'); return; }
   var total = 0; targets.forEach(function(c){ total += c.amt; });
   var lbl = chFilterMon || 'Filtered';
@@ -2367,7 +2486,7 @@ function renderFees() {
   if (sumEl) {
     if (chActive) {
       var tot = 0, paidRs = 0, paidN = 0, arrRs = 0, arrN = 0;
-      chListShown.forEach(function(c){ tot += c.amt; if (c.status === 'paid') { paidRs += c.amt; paidN++; } else { arrRs += c.amt; arrN++; } });
+      chListShown.forEach(function(c){ tot += c.amt; paidRs += chPaidAmt(c); if (chStatusOf(c) === 'paid') paidN++; var b = chBalance(c); if (b > 0 && !c.arrearsCarried) { arrRs += b; arrN++; } });
       var lbl = chFilterMon || 'Filtered';
       sumEl.style.display = '';
       sumEl.textContent = lbl + ': ' + chListShown.length + ' challans · Total ' + rs(tot) + ' · Paid ' + rs(paidRs) + ' (' + paidN + ' paid) · Arrears ' + rs(arrRs) + ' (' + arrN + ' unpaid)';
@@ -3653,10 +3772,15 @@ async function syncChallansPush() {
       /* v7.6.0: push a changed amount to the server (the old push was create-only
          for amounts, so the server kept stale totals and the pull overwrote the
          fresh local amount). Only dirty challans are PUT — pulled rows are never
-         re-asserted, so two devices cannot ping-pong the amount. */
-      if (ch._amtDirty && ch.amt !== srv.total_amount) {
-        try { await syncApi('/api/fees/challans/' + srv.id, 'PUT', {total_amount: ch.amt}); ch._amtDirty = 0; }
-        catch (e) { /* keep the flag — retry on the next sync */ }
+         re-asserted, so two devices cannot ping-pong the amount.
+         v7.6.2: a changed paid amount / arrears-carried flag rides the same PUT
+         (partial payments + carry-forward). Flags clear only on success. */
+      var putBody = {};
+      if (ch._amtDirty && ch.amt !== srv.total_amount) putBody.total_amount = ch.amt;
+      if (ch._paidDirty) { putBody.paid_amount = chPaidAmt(ch); putBody.arrears_carried = ch.arrearsCarried ? 1 : 0; }
+      if (Object.keys(putBody).length) {
+        try { await syncApi('/api/fees/challans/' + srv.id, 'PUT', putBody); ch._amtDirty = 0; ch._paidDirty = 0; }
+        catch (e) { /* keep the flags — retry on the next sync */ }
       } else if (ch._amtDirty) { ch._amtDirty = 0; }
       if (ch.status === 'paid' && srv.status !== 'paid') {
         try { await syncApi('/api/fees/challans/' + srv.id + '/collect', 'POST', {amount: ch.amt, discount: 0, payment_method: 'cash'}); } catch (e) { /* already collected on server */ }
@@ -3689,16 +3813,26 @@ async function syncChallansPull() {
         local.no = r.challan_no; local.srv = r.id;
         /* v7.6.0: a dirty amount is never overwritten by the pull (its PUT is still
            pending); a local 'paid' is never overwritten by a server 'unpaid'
-           (its /collect is still pending). Server still wins for the rest. */
+           (its /collect is still pending). Server still wins for the rest.
+           v7.6.2: paid amount is a max (a local payment is never lowered by the
+           server); arrears-carried is sticky (either side having carried it wins).
+           Status is re-derived from the paid amount. */
         if (!local._amtDirty) local.amt = r.total_amount;
-        if (!(local.status === 'paid' && r.status !== 'paid')) local.status = r.status;
+        local.paidAmt = Math.max(chPaidAmt(local), r.paid_amount || 0);
+        if (local.paidAmt > local.amt) local.paidAmt = local.amt;
+        local.arrearsCarried = (local.arrearsCarried || r.arrears_carried) ? 1 : 0;
+        local.status = chStatusOf(local);
       }
       else {
         var rev2 = {}; Object.keys(S.syncMap).forEach(function(lid){ rev2[S.syncMap[lid]] = Number(lid); });
         var lid2 = rev2[r.student_id];
         if (lid2) {
           var st2 = S.students.filter(function(x){ return x.id === lid2; })[0];
-          if (st2 && !st2.demo) S.challans.push({no: r.challan_no, stu: lid2, head: 'Monthly Tuition Fee', items: [{name: 'Fee', amt: r.total_amount}], month: mkeys[i], amt: r.total_amount, status: r.status, srv: r.id});
+          if (st2 && !st2.demo) {
+            var _nc = {no: r.challan_no, stu: lid2, head: 'Monthly Tuition Fee', items: [{name: 'Fee', amt: r.total_amount}], month: mkeys[i], amt: r.total_amount, status: 'unpaid', paidAmt: r.paid_amount || 0, arrearsCarried: r.arrears_carried ? 1 : 0, srv: r.id};
+            _nc.status = chStatusOf(_nc);
+            S.challans.push(_nc);
+          }
         }
       }
     });
